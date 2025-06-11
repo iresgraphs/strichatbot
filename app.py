@@ -20,12 +20,12 @@ st.set_page_config(
 # User inputs for authentication
 authenticator = st.text_input("Enter the authentication password", type="password")
 
-# Set your desired password here
-AUTH_PASSWORD = "DIVAstillLives2025"
+# # Set your desired password here
+# AUTH_PASSWORD = "DIVAstillLives2025"
 
-if authenticator != AUTH_PASSWORD:
-    st.warning("Please enter the correct password to access the app.")
-    st.stop()
+# if authenticator != AUTH_PASSWORD:
+#     st.warning("Please enter the correct password to access the app.")
+#     st.stop()
 
 api_key = st.secrets["openai_api_key"]
 
@@ -47,7 +47,7 @@ def initialize_session():
     if "response" not in st.session_state:
         st.session_state.response = ""
 
-def show_data_overview(df):
+def show_data_overview(df: pd.DataFrame) -> None:
     """Display comprehensive data overview"""
     with st.expander("📊 Dataset Overview"):
         tab1, tab2, tab3 = st.tabs(["Preview", "Statistics", "Data Types"])
@@ -71,7 +71,12 @@ def show_data_overview(df):
 conn = st.connection("gsheets", type=GSheetsConnection)
 existing_data = conn.read(worksheet="feedback", usecols=list(range(4)), ttl=5)
 
-def log_feedback(query, model_response, score, filepath=FEEDBACK_FILE):
+def log_feedback(
+    query: str,
+    model_response: str,
+    score: int,
+    filepath: str = FEEDBACK_FILE
+) -> None:
     """Store user feedback in JSONL format with timestamp, query, response, and score."""
     try:
         feedback_entry = {
@@ -111,9 +116,43 @@ def main():
         max_tokens = st.slider("Response Length", 50, 500, 200)
         model_version = st.selectbox(
             "AI Model Version",
-            ["gpt-4o-mini", "gpt-3.5-turbo"],
+            ["gpt-4o-mini", "gpt-4.1-mini-2025-04-14"],
             index=0
         )
+        # How-To Guide
+        with st.expander("📖 How to Use This App"):
+            st.markdown("""
+            **Welcome to ASTRID: STRI Database Analytics Assistant!**
+
+            **Getting Started:**
+            1. **Authenticate:** Enter the password to access the app.
+            2. **Configure:** Use the sidebar to set the data sample size, response length, and AI model version - don't change the default settings.
+            3. **Explore Data:** View a preview, statistics, and data types of the dataset in the main area.
+            4. **Ask Questions:** Type your data-related questions in the chat input at the bottom.
+            5. **View Responses:** The assistant will analyze your query and provide answers.
+            6. **Give Feedback:** Rate the assistant’s response using the stars below each answer to help us improve. - Try to do it as often as possible!
+                        
+            **Data Overview:**
+            - The dataset contains information on the Services Trade Restrictiveness Index (STRI) across all sectors and countries.
+            - As of right now, it includes only the STRI scores.
+            - As of now, there is no access to the sources of the data, but we are working on it.
+            - Graphs are still not available, but we are working on it.
+
+            **Example Questions:**
+            - "How many countries are in the database?"
+            - "Explain this sector."
+            - "Which country has the highest STRI score?"
+            - "Show me the trend of STRI scores over time."
+            - "What is the average STRI score for each sector?"
+            - "Compare France and Germany's STRI scores in Telecommunications."
+
+            **Need Help?**  
+            If you encounter issues, check your configuration or reload the app.
+                        
+            **Enjoy exploring the STRI database with ASTRID!**
+            
+            **Note:** This app is still in development, so some features may not be fully functional yet.
+            """)
 
     # Data loading with caching
     @st.cache_data(show_spinner="Loading dataset...")

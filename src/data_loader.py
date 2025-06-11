@@ -1,7 +1,7 @@
 import pandas as pd
 import os
 
-def load_parts(path, frac, chunksize=100000):
+def load_parts(path: str, frac: float, chunksize: int = 100000) -> pd.DataFrame:
     sampled_data = pd.DataFrame()
 
     for chunk in pd.read_stata(path, chunksize=chunksize):
@@ -10,7 +10,7 @@ def load_parts(path, frac, chunksize=100000):
     return sampled_data
 
 
-def load_data(path, sample_frac=0.15):
+def load_data(path: str, sample_frac: float = 0.15) -> pd.DataFrame:
     """Load dataset with smart format detection and optimized loading"""
     try:
         if not os.path.exists(path):
@@ -38,10 +38,7 @@ def load_data(path, sample_frac=0.15):
     except Exception as e:
         raise RuntimeError(f"Data loading error: {str(e)}")
 
-import pandas as pd
-import numpy as np
-
-def _clean_dataframe(df):
+def _clean_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     """Fix data type issues to ensure Arrow compatibility"""
 
     for col in df.columns:
@@ -76,7 +73,7 @@ def _clean_dataframe(df):
     # Convert dtypes to Arrow-compatible types
     return df.convert_dtypes()
 
-def restructure_db(path):
+def restructure_db(path: str) -> pd.DataFrame:
     try:
         # Load your Excel file
         if not os.path.exists(path):
