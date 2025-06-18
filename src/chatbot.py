@@ -36,6 +36,7 @@ class Chatbot:
             suffix=SUFFIX,
             verbose=True,
             allow_dangerous_code=True,
+            handle_parsing_errors=True,
         )
 
         self.logger = logging.getLogger(__name__)
@@ -46,6 +47,13 @@ class Chatbot:
         try:
             # Process query with visualization capability
             response = self.agent.invoke(query)
+            
+            # Check if a plot was generated and save it if so
+            plot_path = None
+            if plt.get_fignums():
+                plot_path = "latest_plot.png"
+                plt.savefig(plot_path)
+                plt.close('all')
 
             # Generate natural language explanation
 
@@ -57,7 +65,7 @@ class Chatbot:
                 ]
             ).choices[0].message.content
 
-            return gpt_response
+            return response
 
 
         except Exception as e:

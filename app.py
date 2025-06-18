@@ -9,6 +9,7 @@ from datetime import datetime
 import json
 import openai
 from streamlit_gsheets import GSheetsConnection
+import os
 
 # Configure page settings
 st.set_page_config(
@@ -191,8 +192,8 @@ def main():
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
-            if "plot" in msg and msg["plot"]:
-                st.image(msg["plot"], use_column_width=True)
+            # if "plot" in msg and msg["plot"]:
+            #     st.image(msg["plot"], use_column_width=True)
 
     # Handle user input
     if prompt := st.chat_input("Hello, I'm Astrid, how can I help you?"):
@@ -206,6 +207,12 @@ def main():
             try:
                 response = st.session_state.chatbot.ask(prompt)
                 st.session_state.response = response
+
+                plot_path = "latest_plot.png"
+                if os.path.exists(plot_path):
+                    st.image(plot_path, use_column_width=True)
+                    os.remove(plot_path)
+
                 with st.chat_message("assistant"):
                     st.markdown(response)
                     # Rating and feedback section

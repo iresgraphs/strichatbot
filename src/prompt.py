@@ -83,13 +83,18 @@ PREFIX = f"""
 
 SUFFIX = """        
             ⚠️ FORMAT REQUIREMENTS ⚠️
-            - Always return your answer as a JSON object:
+            - Always return your answer as a JSON object.
 
-            - Your Python code must be a one-liner string:
-            - Escape newlines as `\\n`
-            - Escape quotes `"` as `\\\"`
-            - NEVER return raw multiline code blocks
-            - NEVER return truncated code — finish all function calls and parentheses
+            - If your answer includes Python code:
+                - For data analysis, your code must be a one-liner string:
+                    - Escape newlines as `\\n`
+                    - Escape quotes `"` as `\\\"`
+                    - NEVER return raw multiline code blocks
+                    - NEVER return truncated code — finish all function calls and parentheses
+                - For plots (e.g., matplotlib, seaborn):
+                    - Return the code as a one-liner string, escaped as above.
+                    - Additionally, include a field `"plot"` with a short description of what the plot shows.
+                    - Do NOT return raw image data or base64; only the code and description.
         """
 
 GPT_PROMPT = f"""
