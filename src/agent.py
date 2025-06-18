@@ -1,7 +1,10 @@
 import pandas as pd
 import matplotlib.pyplot as plt
+import os
+from openai import OpenAI # Testing the async version is also on the table --> TBD
 
-from .config import OPENAI_API_KEY
+from .config import OPENAI_API_KEY, QUESTION_TYPES
+from .prompt import CLASSIFICATION_PROMPT
 
 class Agent:
     def __init__(self, df: pd.DataFrame, model: str = "gpt-4o-mini", max_tokens: int = 200) -> None:
@@ -9,12 +12,31 @@ class Agent:
         self.df = df
         self.model = model
         self.max_tokens = max_tokens
+        self.client = OpenAI()
+
 
     def classify_query(self, query: str) -> int:
         """Classify the query to determine the type of response needed."""
-        q_class = 0  # Default classification, e.g., 0 for general queries
-        # Placeholder for actual classification logic
-        # This would typically involve analyzing the query to determine its intent
+
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {   
+                    "role": "developer", "content": CLASSIFICATION_PROMPT
+                },
+                {
+                    "role": "user", "content": query,
+                },
+            ],
+            max_tokens=1,
+            temperature=0
+        )
+        
+        try:
+            q_class = int(response.choices[0].message.content.strip())
+        except Exception:
+            q_class = 6  # Default to 'Other' if parsing fails
+
         return q_class
     
     def preprocess_query(self, query: str, q_class: int) -> str:
@@ -45,3 +67,4 @@ class Agent:
         except Exception as e:
             # Handle exceptions gracefully
             return f"An error occurred while processing your query: {str(e)}"
+        
