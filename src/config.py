@@ -55,3 +55,9 @@ SECTOR_DESCRIPTIONS = {
     "LSfgt": "Logistics services freight transport agency services and customs brokerage services (ISIC 5229, CPC 748&749) encompass various activities related to the transportation, storage, handling, and distribution of goods, including advisory services on customs, insurance, and payment matters. These services can be performed using single or multimodal transport methods.",
     "LScus": "Logistics services customs brokerage services (ISIC 5229, CPC 748&749) act as an intermediary for importers and exporters in handling the sequence of customs formalities involved in the customs clearance and importing/importation of goods."
 }
+
+STRI_DEFINITION = """
+The OECD Services Trade Restrictiveness Index (STRI) is a unique tool that offers an overview of regulatory barriers across 22 major sectors and 51 countries. Updated annually, the STRI also monitors recent regulatory trends, facilitates benchmarking of services policies against global best practices, and enables analysis of the impact of reform options.
+"""
+
+KNOWLEDGE_BASE = [SECTOR_DESCRIPTIONS, STRI_DEFINITION]
