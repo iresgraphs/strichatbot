@@ -1,22 +1,9 @@
 import unittest
 import pandas as pd
 from src.agent import Agent
+from unittest.mock import patch
 
-class TestAgent(unittest.TestCase):
-    def setUp(self):
-        # Minimal DataFrame for testing
-        data = {
-            'SECT': ['ALLSEC', 'TC'],
-            'CLASS': ['STRI', 'STRI'],
-            'COUNTRY': ['AUS', 'FRA'],
-            'YEARS': ['[2014,2015]', '[2014,2015]'],
-            'SCORES': ['[0.2,0.3]', '[0.5,0.6]']
-        }
-        self.df = pd.DataFrame(data)
-        self.agent = Agent(self.df, model="gpt-4o-mini", max_tokens=50)
-    
-    def test_classify_query(self):
-        queries = [
+queries = [
             "What is the STRI for Australia in telecommunications?",
             "Compare STRI scores for Australia and France in 2014",
             "Show me the STRI for all sectors in 2020",
@@ -33,16 +20,71 @@ class TestAgent(unittest.TestCase):
             "What does STRI stand for?",
             "What's the weather like in Australia?"
         ]
+
+class TestAgent(unittest.TestCase):
+    def setUp(self):
+        # Minimal DataFrame for testing
+        data = {
+            'SECT': ['ALLSEC', 'TC'],
+            'CLASS': ['STRI', 'STRI'],
+            'COUNTRY': ['AUS', 'FRA'],
+            'YEARS': ['[2014,2015]', '[2014,2015]'],
+            'SCORES': ['[0.2,0.3]', '[0.5,0.6]']
+        }
+        self.df = pd.DataFrame(data)
+        self.agent = Agent(self.df, model="gpt-4o-mini", max_tokens=50)
+    
+    def test_classify_query(self):
+
         expected_classes = [1, 3, 2, 4, 1, 3, 1, 1, 1, 2, 4, 3, 3, 4, 5]
         for query, expected_class in zip(queries, expected_classes):
             with self.subTest(query=query):
                 q_class = self.agent.classify_query(query)
                 self.assertEqual(q_class, expected_class)
 
-    # def test_preprocess_query(self):
-    #     query = "  Show me Australia  "
-    #     processed = self.agent.preprocess_query(query, 1)
-    #     self.assertEqual(processed, "show me australia")
+    @patch('src.agent.openai.ChatCompletion.create')
+    def test_standardize_query_structure(self, mock_openai):
+
+        classes = [1, 3, 2, 4, 1, 3, 1, 1, 1, 2, 4, 3, 3, 4, 5]
+
+        # Mock response (same for all just to test structure)
+        mock_openai.return_value = {
+            "choices": [
+                {
+                    "message": {
+                        "content": '''{
+                            "query_type": "mock",
+                            "field": "value"
+                        }'''
+                    }
+                }
+            ]
+        }
+
+        for query, class_id in zip(queries, classes):
+            with self.subTest(query=query):
+                result = self.agent.standardize_query(query, class_id)
+                self.assertIsInstance(result, dict)
+                self.assertIn("query_type", result)
+
+    @patch('src.agent.openai.ChatCompletion.create')
+    def test_unrelated_query_standardization(self, mock_openai):
+        mock_openai.return_value = {
+            "choices": [
+                {
+                    "message": {
+                        "content": '''{
+                            "query_type": "unrelated",
+                            "content": "What's the weather like in Australia?"
+                        }'''
+                    }
+                }
+            ]
+        }
+
+        result = self.agent.standardize_query("What's the weather like in Australia?", 5)
+        self.assertEqual(result["query_type"], "unrelated")
+        self.assertIn("content", result)
 
     # def test_generate_response(self):
     #     query = "show me australia"
