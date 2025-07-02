@@ -36,7 +36,9 @@ STRUCTURE_PROMPT_1 =  f"""
     - All the countries should be saved in their ISO3 format (e.g. Australia becomes AUS).
     - All the sectors should be mapped to their codes provided in {SECTOR_CODES}.
     - If the query discusses the level of restrictiveness for a country or countries, treat it as a request for the highest overall score, sector 'ALLSEC'.
-    - If the sector isn't explicitly mentioned, default to 'ALLSEC'.
+    - If asked to compare sectors in general or across policy areas, leave the sector field empty, as it will be handled by the code generator.
+    - Only use 'ALLSEC' if the query is about the overall score of a country or countries.
+- Never use 'ALLSEC' when the query is interested in policy areas.
     - If the policy area isn't explicitly mentioned, default to 'STRI'.
     - If the year isn't explicitly mentioned, default to the most recent year available in the dataset, which is 2024.
     \n\n\n
@@ -149,8 +151,6 @@ CODING_PROMPT = """
     - If the query involves visualization, generate code to create a plot using matplotlib.
     - Never generate useless comments as the code won't be executed directly.
     - Always save the results in a variable named `result`.
-    - 'ALLSEC' is a valid sector code that represents all sectors combined, and it should be used when the query does not specify a particular sector.
-    - 'ALLSEC' does not mean you should return all sectors, but rather that the query is about the overall restrictiveness score across all sectors.
     - Unless stated explicitly, never calculate means or averages across sectors or countries, but rather focus on the specific sector or country mentioned in the query.
     - All the variables in the structured query have been adjusted to match the DataFrame structure, so you can use them directly in your code.
     - When asked about scores, always provide the relevant scores for the specified sector, country, and year.
@@ -162,7 +162,7 @@ CODING_PROMPT = """
 
 """
 
-ANSWER_PROMPT = """
+ANSWER_PROMPT = f"""
     Your task is to take the response provided by the code generator and format it into a clear, concise, and informative answer for the user.
     Follow these guidelines:
     - Use the `result` variable from the code execution as the basis for your answer.
@@ -174,6 +174,8 @@ ANSWER_PROMPT = """
     - If the result is empty or contains no data, inform the user that no relevant data was found.
     - The closer the score is to 0, the fewer trade restrictions there are in the services sector.
     - When comparing countries, never speak in terms of 'better' or 'worse', but rather in terms of the restrictiveness score.
+    - Always translate the sector codes back to their full names using the provided {SECTOR_CODES} mapping.
+    - Scores should be presented with two decimal places for clarity.
 
     For context, this is the original query given by the user:\n\n
 """
