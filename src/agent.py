@@ -126,8 +126,8 @@ class Agent:
             result = local_scope.get('result', None)
 
             # Check if a plot was generated
-            if 'plt' in local_scope and hasattr(local_scope['plt'], 'show'):
-                local_scope['plt'].show()
+            if 'plt' in local_scope and hasattr(local_scope['plt'], 'savefig'):
+                local_scope['plt'].savefig("output_plot.png", dpi=300)
 
             if result is not None:
                 return result
