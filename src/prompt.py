@@ -9,6 +9,7 @@ CLASSIFICATION_PROMPT = """
     3: Comparative Query – Comparisons between multiple countries, sectors, or time periods. Example: 'How does Germany compare to Italy in financial services in 2022?'
     4: Definition Query – Requests for explanations or definitions of terms, indicators, or methodologies. Example: 'What is STRI?' or 'How is the restrictiveness score calculated?'
     5: Unrelated Query – Questions unrelated to the dataset or its content. Example: 'What is the weather today?' or 'Tell me a joke.'
+    6: Summary - Requests for a summary of the current situation of a country, providing the general information etc.
 
     Additional classification guidelines:
     - Score Queries (class 1) include requests for aggregations, listings over time, or mathematical operations on STRI scores, except for direct comparisons.
@@ -38,7 +39,7 @@ STRUCTURE_PROMPT_1 =  f"""
     - If the query discusses the level of restrictiveness for a country or countries, treat it as a request for the highest overall score, sector 'ALLSEC'.
     - If asked to compare sectors in general or across policy areas, leave the sector field empty, as it will be handled by the code generator.
     - Only use 'ALLSEC' if the query is about the overall score of a country or countries.
-- Never use 'ALLSEC' when the query is interested in policy areas.
+    - Never use 'ALLSEC' when the query is interested in policy areas.
     - If the policy area isn't explicitly mentioned, default to 'STRI'.
     - If the year isn't explicitly mentioned, default to the most recent year available in the dataset, which is 2024.
     \n\n\n
@@ -121,7 +122,19 @@ STRUCTURE_PROMPT_2 = {
             "content": "<original_question>",
             "policy_areas": ["<policy_area1>", "<policy_area2>", ...],
             "intent": "<intent>"
-            }}"""
+            }}""",
+
+    6: f"""Convert the user's request for a summary into the following structured format.
+            Extract the country the user wishes to know more about.
+            Clearly state the user's intent in a way that would help generate a code or explanation for the summary.
+
+            Format:
+            {{
+            "query_type": "summary",
+            "country": "<country>",
+            "intent": "<intent>"
+            }}
+        """
 }
 
 DEFINITION_PROMPT = f"""
@@ -142,8 +155,8 @@ CODING_PROMPT = """
     Example rows:
     | country | sector         | year | policy_area                        | score  |
     |---------|----------------|------|------------------------------------|--------|
-    | Japan   | legal services | 2023 | Restriction on foreign entry       | 0.32   |
-    | France  | telecom        | 2022 | STRI                               | 0.27   |
+    | Japan   | Psleg          | 2023 | Restriction on foreign entry       | 0.32   |
+    | France  | TC             | 2022 | STRI                               | 0.27   |
 
     Extract the necessary information from the structured query and generate Python code that:
     - Retrieves data from the DataFrame based on the query parameters.
@@ -154,6 +167,8 @@ CODING_PROMPT = """
     - Unless stated explicitly, never calculate means or averages across sectors or countries, but rather focus on the specific sector or country mentioned in the query.
     - All the variables in the structured query have been adjusted to match the DataFrame structure, so you can use them directly in your code.
     - When asked about scores, always provide the relevant scores for the specified sector, country, and year.
+    - Liberalisation means that the scores have gone down.
+    - For the summary requests, include the general score, the three most and least restricted sectors as well as a comparison with the previous year.
 
     **It is absolutely critical that every generated code snippet applies a filter on the sector field using the value(s) from the structured query. Do not skip this step under any circumstances.**
 
