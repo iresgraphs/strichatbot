@@ -25,14 +25,14 @@ st.set_page_config(
 )
 
 # User inputs for authentication
-# authenticator = st.text_input("Enter the authentication password", type="password")
+authenticator = st.text_input("Enter the authentication password", type="password")
 
-# # Set your desired password here
-# AUTH_PASSWORD = "DIVAstillLives2025"
+# Set your desired password here
+AUTH_PASSWORD = st.secrets["password"]
 
-# if authenticator != AUTH_PASSWORD:
-#     st.warning("Please enter the correct password to access the app.")
-#     st.stop()
+if authenticator != AUTH_PASSWORD:
+    st.warning("Please enter the correct password to access the app.")
+    st.stop()
 
 api_key = st.secrets["openai_api_key"]
 
