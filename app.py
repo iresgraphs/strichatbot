@@ -1,5 +1,9 @@
 # app.py
+import os
+from pathlib import Path
 from venv import logger
+
+import certifi
 import streamlit as st
 import pandas as pd
 from src.chatbot import Chatbot
@@ -10,6 +14,9 @@ import json
 import openai
 from streamlit_gsheets import GSheetsConnection
 
+os.environ["SSL_CERT_FILE"] = certifi.where()
+os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
+
 # Configure page settings
 st.set_page_config(
     page_title="STRI Database Analytics",
@@ -18,14 +25,14 @@ st.set_page_config(
 )
 
 # User inputs for authentication
-authenticator = st.text_input("Enter the authentication password", type="password")
+# authenticator = st.text_input("Enter the authentication password", type="password")
 
-# Set your desired password here
-AUTH_PASSWORD = "DIVAstillLives2025"
+# # Set your desired password here
+# AUTH_PASSWORD = "DIVAstillLives2025"
 
-if authenticator != AUTH_PASSWORD:
-    st.warning("Please enter the correct password to access the app.")
-    st.stop()
+# if authenticator != AUTH_PASSWORD:
+#     st.warning("Please enter the correct password to access the app.")
+#     st.stop()
 
 api_key = st.secrets["openai_api_key"]
 
@@ -69,9 +76,9 @@ def show_data_overview(df):
             st.dataframe(dtype_df, use_container_width=True)
 
 conn = st.connection("gsheets", type=GSheetsConnection)
-existing_data = conn.read(worksheet="feedback", usecols=list(range(4)), ttl=5)
+existing_data = conn.read(worksheet="Sheet1", usecols=list(range(4)), ttl=5)
 
-def log_feedback(query, model_response, score, filepath=FEEDBACK_FILE):
+def log_feedback(query, model_response, score):
     """Store user feedback in JSONL format with timestamp, query, response, and score."""
     try:
         feedback_entry = {
@@ -87,14 +94,10 @@ def log_feedback(query, model_response, score, filepath=FEEDBACK_FILE):
         
         # Update the worksheet with the combined data
         conn.update(worksheet="feedback", data=updated_data)
-
-        with open(filepath, mode="a", encoding="utf-8") as file:
-            file.write(json.dumps(feedback_entry) + "\n")
+        st.success("Feedback logged successfully!")
 
     except Exception as e:
         logger.error(f"Failed to log feedback: {str(e)}")
-
-
 
 def main():
     initialize_session()
@@ -169,6 +172,18 @@ def main():
                 st.session_state.response = response
                 with st.chat_message("assistant"):
                     st.markdown(response)
+                    # Display plot if available
+                    plot_path = Path("output_plot.png")
+                    if plot_path.exists():
+                    # Read the image into memory
+                        img_bytes = plot_path.read_bytes()
+                        st.image(img_bytes, width=800)
+
+                    # Delete the file immediately after displaying
+                    try:
+                        plot_path.unlink()
+                    except Exception as e:
+                        st.warning(f"⚠️ Could not delete {plot_path.name}: {e}")
                     # Rating and feedback section
                     if response:  # Only show if there's a response to rate
                         st.write("---")  # Visual separator
