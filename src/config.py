@@ -1,6 +1,4 @@
 import streamlit as st
-
-
 DATA_PATH = "V:\\STRI\\NOBACKUP\\stri_calculation_data\\stri_regdb_2024.dta"
 DIGITAL_STRI_PATH = "V:\\STRI\\NOBACKUP\\stri_calculation_data\\dstri_regdb_2024.dta"
 NEW_DATA_PATH = "C:\\Users\\Joksimovic_j\\Documents\\stri-chatbot\\stri_oecdstat_2014_2024_copy.xlsx"
