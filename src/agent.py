@@ -1,3 +1,4 @@
+from matplotlib.figure import Figure
 import regex as re
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -153,7 +154,7 @@ class Agent:
         return answer.choices[0].message.content
 
 
-    def invoke(self, query: str) -> str:
+    def invoke(self, query: str):
         """Process the query and return a response."""
         try:
             # Classify the query
@@ -176,8 +177,10 @@ class Agent:
             response = self.execute_code(code)
             print(f"Execution result: {response}")
 
-            final_answer = self.structure_final_answer(query, response)
+            if isinstance(response, Figure):
+                return response
             
+            final_answer = self.structure_final_answer(query, response)
             return final_answer
         except Exception as e:
             # Handle exceptions gracefully
