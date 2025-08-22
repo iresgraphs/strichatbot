@@ -1,16 +1,14 @@
 # app.py
 import os
-from pathlib import Path
 from venv import logger
-
 import certifi
+from matplotlib.figure import Figure
+from src.agent import Agent
 import streamlit as st
 import pandas as pd
-from src.chatbot import Chatbot
 from src.data_loader import load_data
-from src.config import DATA_PATH, DIGITAL_STRI_PATH, NEW_DATA_PATH, FEEDBACK_FILE
+from src.config import NEW_DATA_PATH
 from datetime import datetime
-import json
 import openai
 from streamlit_gsheets import GSheetsConnection
 
@@ -138,7 +136,7 @@ def main():
     if st.session_state.data_loaded and not st.session_state.chatbot:
         with st.spinner("🧠 Initializing AI analyst..."):
             try:
-                st.session_state.chatbot = Chatbot(
+                st.session_state.chatbot = Agent(
                     df=df,
                     model=model_version,
                     max_tokens=max_tokens
@@ -168,22 +166,14 @@ def main():
         
         with st.spinner("🔍 Analyzing..."):
             try:
-                response = st.session_state.chatbot.ask(prompt)
+                response = st.session_state.chatbot.invoke(prompt)
                 st.session_state.response = response
                 with st.chat_message("assistant"):
-                    st.markdown(response)
-                    # Display plot if available
-                    plot_path = Path("output_plot.png")
-                    if plot_path.exists():
-                    # Read the image into memory
-                        img_bytes = plot_path.read_bytes()
-                        st.image(img_bytes, width=800)
-
-                    # Delete the file immediately after displaying
-                    try:
-                        plot_path.unlink()
-                    except Exception as e:
-                        st.warning(f"⚠️ Could not delete {plot_path.name}: {e}")
+                    # Check if the response is a matplotlib figure
+                    if isinstance(response, Figure):
+                        st.pyplot(response)
+                    else:
+                        st.markdown(response)
                     # Rating and feedback section
                     if response:  # Only show if there's a response to rate
                         st.write("---")  # Visual separator
