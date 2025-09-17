@@ -9,7 +9,7 @@ from .config import OPENAI_API_KEY
 from .prompt import ANSWER_PROMPT, CLASSIFICATION_PROMPT, DEFINITION_PROMPT, STRUCTURE_PROMPT_1, STRUCTURE_PROMPT_2, CODING_PROMPT
 
 class Agent:
-    def __init__(self, df: pd.DataFrame, model: str = "gpt-4o-mini", max_tokens: int = 2000) -> None:
+    def __init__(self, df: pd.DataFrame, model: str = "gpt-4o", max_tokens: int = 2000) -> None:
         """Initialize the agent with the DataFrame and model configuration."""
         self.df = df
         self.model = model
@@ -97,21 +97,25 @@ class Agent:
     
     def get_definition(self, query: str) -> str:
         """For definition questions"""
-        response = self.client.chat.completions.create(
+        # Ensure both contents are plain strings
+        user_content = query if isinstance(query, str) else str(query)
+
+        resp = self.client.chat.completions.create(
             model=self.model,
             messages=[
-                {   
-                    "role": "developer", "content": DEFINITION_PROMPT   
-                },
-                {
-                    "role": "user", "content": query,
-                },
+                {"role": "system", "content": DEFINITION_PROMPT.strip()},
+                {"role": "user", "content": user_content},
             ],
             max_tokens=self.max_tokens,
-            temperature=0.5
+            temperature=0.5,
         )
-        
-        return response.choices[0].message.content
+
+        # Handle both object- and dict-style SDKs
+        msg = resp.choices[0].message
+        try:
+            return msg.content               # preferred (object attribute)
+        except AttributeError:
+            return msg["content"]  
     
     def execute_code(self, code: str) -> str:
         """Execute the generated code and return the result."""
@@ -168,7 +172,8 @@ class Agent:
             print(f"Processed query: {processed_query}")
 
             if q_class == 4:
-                return self.get_definition(processed_query)
+                response = self.get_definition(processed_query)
+                return response
 
             # Generate the response
             code = self.generate_response(processed_query)
