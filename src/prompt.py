@@ -52,8 +52,8 @@ STRUCTURE_PROMPT_1 = f"""
         REQUIRED JSON FIELDS
         - country: list of country codes (ISO3 format, e.g. "AUS" for Australia). Empty list if none specified.
         - sector: single sector code from {SECTOR_CODES}. Use "ALLSEC" only if the query is explicitly about the overall score of a country or countries. If the query is about policy areas generally (not a specific sector), leave empty.
-        - year: integer year. If not mentioned, default to 2024 (the most recent year available).
-        - policy_area: one of the policy areas listed above, or "STRI". If not explicitly mentioned, default to "STRI".
+        - years: list of integer years. If not mentioned, default to [2024] (the most recent year available).
+        - policy_area: list of the policy areas listed above, or "STRI". If not explicitly mentioned, default to "STRI".
         - needs_plot: boolean. True if the user is asking for a visualization (mentions "show", "plot", "graph", "chart", "visualize"), otherwise False.
         - comparison: boolean. True if the query compares multiple countries, sectors, or years, otherwise False.
         - summary: boolean. True if the query requests a broad summary of a country’s STRI situation (overview of general score, sector breakdown, year comparison), otherwise False.
@@ -64,13 +64,9 @@ STRUCTURE_PROMPT_1 = f"""
         - All sectors must be mapped using {SECTOR_CODES}.
         - Use "ALLSEC" only for overall country-level scores, never for policy areas.
         - If the query mentions "restrictiveness level" of a country/countries in general, interpret it as sector = "ALLSEC" with policy_area = "STRI".
-        - If the year range is requested, store the final year explicitly (e.g., "year": 2024). Year ranges will be handled by the code generator.
-        - If multiple years are mentioned, set "comparison": true and store the latest mentioned year.
         - If multiple countries are mentioned, include all in the "country" list.
         - If multiple sectors are mentioned, set "comparison": true.
         - If policy_area is not explicitly specified, always default to "STRI".
-        - If none of the fields can be identified, return an empty JSON object with defaults: 
-        {{"country": [], "sector": "", "year": 2024, "policy_area": "STRI", "needs_plot": false, "comparison": false, "summary": false}}
 
         OUTPUT REQUIREMENTS
         - Output strictly in JSON format. No explanations, no extra text.
@@ -82,11 +78,6 @@ STRUCTURE_PROMPT_2 = {
     0: f"""Convert the user's question into the following structured JSON format for a general query.
             Rules:
             - Extract mentioned subjects (e.g., dataset, countries, methodology).
-            - Extract policy areas if explicitly mentioned; otherwise leave empty.
-            - Countries must be ISO3 codes. If none mentioned, leave as empty list.
-            - Sectors must use codes from {SECTOR_CODES}. If none mentioned, leave empty.
-            - Years must be integers. If none mentioned, default to [2024].
-            - Do not invent subjects or policy areas not in the query.
 
             Output JSON only, no explanations.
 
@@ -94,15 +85,14 @@ STRUCTURE_PROMPT_2 = {
             {{
               "query_type": "general",
               "subjects": ["<subject1>", "<subject2>", ...],
-              "policy_areas": ["<policy_area1>", "<policy_area2>", ...],
               "intent": "<intent>"
             }}""",
 
     1: f"""Convert the user's request into structured JSON for a score query.
             Rules:
             - Extract all mentioned countries (ISO3 format), sectors (map using {SECTOR_CODES}), years (integers), and policy areas.
-            - If no year mentioned, default to [2024].
-            - If policy area not mentioned, default to ["STRI"].
+            - Extract all the relevant years or time spans, otherwise default to [2024].
+            - Extract all the relevant policy areas, otherwise default to ["STRI"] if not mentioned.
             - Countries, sectors, years, and policy areas must always be arrays, even if only one element.
             - Do not invent values not present in the query.
 
@@ -122,7 +112,8 @@ STRUCTURE_PROMPT_2 = {
             Rules:
             - Extract type of graph if specified (bar, line, trend, ranking, etc.). If not clear, set to "unspecified".
             - Extract countries (ISO3), sectors (codes from {SECTOR_CODES}), years, and policy areas.
-            - Default year = [2024] if not mentioned. Default policy_area = ["STRI"] if not mentioned.
+            - Extract all the relevant years or time spans, otherwise default to [2024].
+            - Extract all the relevant policy areas, otherwise default to ["STRI"] if not mentioned.
             - Countries, sectors, years, and policy_areas must always be arrays.
             - Do not invent values not in the query.
 
@@ -144,7 +135,8 @@ STRUCTURE_PROMPT_2 = {
             - Extract dimension of comparison: "countries", "sectors", or "years".
             - Extract all entities being compared (countries as ISO3, sectors via {SECTOR_CODES}, or years as integers).
             - Extract additional context (sectors, years, policy areas).
-            - Default year = [2024] if not mentioned. Default policy_area = ["STRI"] if not mentioned.
+            - Extract all the relevant years or time spans, otherwise default to [2024].
+            - Extract all the relevant policy areas, otherwise default to ["STRI"] if not mentioned.
             - Arrays must be used for all list fields.
             - Do not invent values.
 
@@ -196,7 +188,7 @@ STRUCTURE_PROMPT_2 = {
     6: f"""Convert the user's request for a summary into structured JSON.
             Rules:
             - Extract the country (ISO3). If multiple countries are mentioned, include all in a list.
-            - Default year = [2024] if not mentioned.
+            - Extract all the relevant years or time spans, otherwise default to 2024.
             - Intent must clearly describe that the user is asking for a summary.
 
             Output JSON only, no explanations.
@@ -262,7 +254,10 @@ CODING_PROMPT = """
                 - If the structured query requests a figure, create one Matplotlib figure and assign it to a variable named `fig`. Include `fig` inside `result`.
                 - Never use seaborn. Never set a global style.
                 - Never call plt.show().
-                - Always sort entities by `score` (descending) for rankings across countries/sectors; NEVER sort alphabetically in those cases.
+                - Always sort entities by `score` (ascending) for rankings across countries/sectors; NEVER sort alphabetically in those cases.
+                - Always put ticks at 90 degrees for readability if many bars.
+                - Always add axis labels and a clear title.
+                - Always put enough space around the plot elements (use `fig.tight_layout()`).
                 - Consistent plot templates:
                         A) Ranking bar chart (multiple countries or sectors, one year):
                                 - X axis: entity labels (countries or sectors)
@@ -323,13 +318,12 @@ ANSWER_PROMPT = f"""
         * If single value → state it directly with context.
         * If plot (`result['fig']`) → explain the main trends and what the visualization shows.
                 - Always include interpretation in terms of restrictiveness (higher = more restrictive, lower = more liberalised).
-                - Always compare scores to the OECD average of 0.25 (e.g. “above the OECD average (0.25)”, “below the OECD average”).
                 - Always interpret year-to-year changes: a decrease = liberalisation, an increase = more restrictions.
                 - If summary request → include general STRI score, top 3 most restricted and least restricted sectors (by full sector name), and previous-year comparison.
 
         RULES & FORMATTING
                 - Sector codes must always be translated into their full names using the provided {SECTOR_CODES} mapping.
-                - All scores must be rounded to **two decimal places**.
+                - All scores must be rounded to **four decimal places**.
                 - Always state which country, sector, and year(s) the score refers to.
                 - Never use “better”/“worse”; instead say “more restrictive” / “less restrictive” / “above OECD average” / “below OECD average”.
                 - If multiple countries/sectors are compared, clearly structure the comparison in a table-like or bullet-point style.
@@ -344,8 +338,12 @@ ANSWER_PROMPT = f"""
 
         REFERENCE
                 - The closer the STRI score is to 0, the fewer trade restrictions exist in that services sector.
-                - OECD average STRI = 0.25 (use this in all contextual comparisons).
-
+                - No matter the result, always remember these key facts about the STRI dataset, and never contradict them:
+                        - There are only 51 countries in the STRI dataset.
+                        - There are only 22 sectors in the STRI dataset and the general sector scored under 'ALLSEC' but don't mention it as a sector.
+                        - There are only 5 policy areas in the STRI dataset and the score stored under 'STRI' but don't mention it as a policy area.
+                        - The most recent year in the STRI dataset is 2024.
+                        - The STRI dataset covers the years 2014 to 2024.
         For context, here is the original user query:
 
 """
