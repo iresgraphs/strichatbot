@@ -1,14 +1,19 @@
 # app.py
+import os
 from venv import logger
+import certifi
+from matplotlib.figure import Figure
+from src.agent import Agent
 import streamlit as st
 import pandas as pd
-from src.chatbot import Chatbot
 from src.data_loader import load_data
-from src.config import DATA_PATH, DIGITAL_STRI_PATH, NEW_DATA_PATH, FEEDBACK_FILE
+from src.config import NEW_DATA_PATH
 from datetime import datetime
-import json
 import openai
 from streamlit_gsheets import GSheetsConnection
+
+os.environ["SSL_CERT_FILE"] = certifi.where()
+os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
 
 # Configure page settings
 st.set_page_config(
@@ -21,7 +26,7 @@ st.set_page_config(
 authenticator = st.text_input("Enter the authentication password", type="password")
 
 # Set your desired password here
-AUTH_PASSWORD = "DIVAstillLives2025"
+AUTH_PASSWORD = st.secrets["password"]
 
 if authenticator != AUTH_PASSWORD:
     st.warning("Please enter the correct password to access the app.")
@@ -46,6 +51,8 @@ def initialize_session():
         st.session_state.prompt = ""
     if "response" not in st.session_state:
         st.session_state.response = ""
+    if "fig" not in st.session_state:
+        st.session_state.fig = None
 
 def show_data_overview(df):
     """Display comprehensive data overview"""
@@ -69,9 +76,9 @@ def show_data_overview(df):
             st.dataframe(dtype_df, use_container_width=True)
 
 conn = st.connection("gsheets", type=GSheetsConnection)
-existing_data = conn.read(worksheet="feedback", usecols=list(range(4)), ttl=5)
+existing_data = conn.read(worksheet="Sheet1", usecols=list(range(4)), ttl=5)
 
-def log_feedback(query, model_response, score, filepath=FEEDBACK_FILE):
+def log_feedback(query, model_response, score):
     """Store user feedback in JSONL format with timestamp, query, response, and score."""
     try:
         feedback_entry = {
@@ -87,14 +94,10 @@ def log_feedback(query, model_response, score, filepath=FEEDBACK_FILE):
         
         # Update the worksheet with the combined data
         conn.update(worksheet="feedback", data=updated_data)
-
-        with open(filepath, mode="a", encoding="utf-8") as file:
-            file.write(json.dumps(feedback_entry) + "\n")
+        st.success("Feedback logged successfully!")
 
     except Exception as e:
         logger.error(f"Failed to log feedback: {str(e)}")
-
-
 
 def main():
     initialize_session()
@@ -108,12 +111,42 @@ def main():
     with st.sidebar:
         st.header("Configuration")
         sample_size = st.slider("Data Sample Size (%)", 1, 100, 100)
-        max_tokens = st.slider("Response Length", 50, 500, 200)
+        max_tokens = st.slider("Response Length", 50, 1500, 1000)
         model_version = st.selectbox(
             "AI Model Version",
-            ["gpt-4o-mini", "gpt-3.5-turbo"],
+            ["gpt-4o", "gpt-4o-mini"],
             index=0
         )
+
+    with st.expander("ℹ️ About This App", expanded=True):
+        st.markdown("""
+        **ASTRID: STRI Database Analytics Assistant**  
+        This tool lets you interact with the STRI dataset using natural language.  
+        Use Case Categories 
+        Please try to classify your questions in line with the following types:
+         - General Query
+            Inquiries about the dataset, structure, methodology, or available coverage (countries, sectors, years).
+            Example: "What does the dataset include?"
+        - Score Query
+            Requests for STRI or related scores for a specific country, sector, and/or year.
+            Example: "What’s the STRI for Japan in legal services in 2023?"
+        - Graphical Query
+            Requests for visualizations (charts, plots, etc.) based on the STRI data.
+            Example: "Show me the trend line for France’s STRI in telecom."
+        - Comparative Query
+            Comparisons between countries, sectors, or time periods.
+            Example: "Compare Germany and Italy in financial services in 2022."
+        - Definition Query
+            Requests for definitions or explanations (terms, indicators, methods).
+            Example: "What is STRI?" or "How is the restrictiveness score calculated?"
+        - Summary Query
+            Requests for a general overview of a country’s current STRI situation.
+            Example: "Give me a summary of Australia’s STRI profile."
+
+        Important Notes
+        - We’re currently only working with the indices — the regulatory measures database will be integrated later. So for now, no questions about specific measures, please.
+        - When asking about the most/least restrictive sector, it's in terms of absolute values and not compared to the sample average.
+        """)
 
     # Data loading with caching
     @st.cache_data(show_spinner="Loading dataset...")
@@ -135,7 +168,7 @@ def main():
     if st.session_state.data_loaded and not st.session_state.chatbot:
         with st.spinner("🧠 Initializing AI analyst..."):
             try:
-                st.session_state.chatbot = Chatbot(
+                st.session_state.chatbot = Agent(
                     df=df,
                     model=model_version,
                     max_tokens=max_tokens
@@ -149,11 +182,17 @@ def main():
     st.subheader("Analysis Conversation")
     
     # Display chat history
-    for msg in st.session_state.messages:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-            if "plot" in msg and msg["plot"]:
-                st.image(msg["plot"], use_column_width=True)
+    for m in st.session_state.messages:
+        with st.chat_message(m["role"]):
+            if m["role"] == "assistant":
+                if m.get("fig") is not None:
+                    st.pyplot(m["fig"], width = 600)
+                if m.get("message"):
+                    st.markdown(m["message"])
+            else:
+                st.markdown(m.get("text", ""))
+            if m["role"] == "user" and m.get("content"):
+                st.markdown(m["content"])
 
     # Handle user input
     if prompt := st.chat_input("Hello, I'm Astrid, how can I help you?"):
@@ -165,15 +204,36 @@ def main():
         
         with st.spinner("🔍 Analyzing..."):
             try:
-                response = st.session_state.chatbot.ask(prompt)
-                st.session_state.response = response
+                response = st.session_state.chatbot.invoke(prompt)
                 with st.chat_message("assistant"):
-                    st.markdown(response)
-                    # Rating and feedback section
-                    if response:  # Only show if there's a response to rate
-                        st.write("---")  # Visual separator
-                        st.markdown("**Help us improve!** Rate this response:")
+                    if isinstance(response, dict):
+                        # If there's a figure, show it
+                        if "fig" in response and response["fig"] is not None:
+                            st.pyplot(response["fig"], width=600)
+                            st.session_state.fig = response["fig"]
                         
+                        # If there's a message, display it
+                        if "message" in response and response["message"]:
+                            st.markdown(response["message"])
+                            st.session_state.response = response["message"]
+                        
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "message": response.get("message", ""),
+                            "fig": response.get("fig", None)
+                        })
+                    
+                    else:
+                        st.markdown(response)
+                        st.session_state.response = response
+                        st.session_state.messages.append({"role": "assistant", "message": response, "fig": None})
+                    
+                # Rating and feedback section
+                if response:  # Only show if there's a response to rate
+                    st.write("---")
+                    st.markdown("**Help us improve!** Rate this response:")
+
+        
                     try:
                         with st.form("feedback_form"):
                             cols = st.columns(8)
@@ -189,13 +249,6 @@ def main():
                                 st.form_submit_button("5 ⭐", on_click=lambda: log_feedback(st.session_state.prompt, model_response=st.session_state.response, score=5))
                     except Exception as e:
                         st.error(f"Failed to log feedback: {str(e)}")
-
-
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": response,
-                    #"plot": plot
-                })
 
             except Exception as e:
                 st.error(f"⚠️ Processing error: {str(e)}")
