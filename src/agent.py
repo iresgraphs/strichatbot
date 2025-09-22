@@ -89,7 +89,6 @@ class Agent:
                     "role": "user", "content": user_content,
                 },
             ],
-            max_tokens=self.max_tokens,
             temperature=0.5
         )
         
@@ -167,7 +166,6 @@ class Agent:
                 return "I'm sorry, I don't understand that query. Please try asking something else."
             print(f"Query classified as: {q_class}")
             
-            # Preprocess the query
             processed_query = self.preprocess_query(query, q_class)
             print(f"Processed query: {processed_query}")
 
@@ -180,13 +178,10 @@ class Agent:
             print(f"Generated code: {code}")
             # Execute the code if it is a code generation query
             response = self.execute_code(code)
-            print(f"Execution result: {response}")
-
-            if isinstance(response, Figure):
-                return response
             
             final_answer = self.structure_final_answer(query, response)
-            return final_answer
+            response["message"] = final_answer
+            return response
         except Exception as e:
             # Handle exceptions gracefully
             return f"An error occurred while processing your query: {str(e)}"
