@@ -24,7 +24,6 @@ STRI-CHATBOT/
 ├── src/                     # Main source code
 │   ├── __pycache__/         # Compiled Python files
 │   ├── agent.py             # LLM-based agent logic
-│   ├── chatbot.py           # High-level chatbot orchestration
 │   ├── config.py            # Configuration file
 │   ├── data_loader.py       # STRI dataset loading/cleaning
 │   └── prompt.py            # Prompt engineering and management
@@ -70,9 +69,6 @@ streamlit run app.py
 
 #### `agent.py`
 This module defines a custom conversational agent tailored for the STRI dataset, without relying on external frameworks like LangChain. It implements logic for interpreting user queries, accessing and querying the STRI data (provided as a Pandas DataFrame), and generating relevant responses. The agent supports intelligent lookups, filtering, and summarization based on natural language input. Additional features such as custom tools and context management can be integrated to improve reasoning and maintain conversation state.
-
-#### `chatbot.py`
-This script orchestrates the overall chatbot workflow. It manages the conversation loop, handling user inputs from the Streamlit interface and passing them to the agent for processing. It also captures the agent's responses and ensures they are displayed correctly in the UI. Additional logic for session management, error handling, and conversation history may be included here.
 
 #### `data_loader.py`
 This module is dedicated to loading, preprocessing, and cleaning the STRI dataset. It reads the Excel file (`stri_oecdstat_2014_2024_copy.xlsx`), handles missing values, normalizes column names, and prepares the data for efficient querying by the agent. Any data transformation or enrichment steps required for downstream analysis are implemented here.
