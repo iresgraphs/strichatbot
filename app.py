@@ -51,6 +51,8 @@ def initialize_session():
         st.session_state.prompt = ""
     if "response" not in st.session_state:
         st.session_state.response = ""
+    if "fig" not in st.session_state:
+        st.session_state.fig = None
 
 def show_data_overview(df):
     """Display comprehensive data overview"""
@@ -109,7 +111,7 @@ def main():
     with st.sidebar:
         st.header("Configuration")
         sample_size = st.slider("Data Sample Size (%)", 1, 100, 100)
-        max_tokens = st.slider("Response Length", 50, 500, 500)
+        max_tokens = st.slider("Response Length", 50, 1500, 1000)
         model_version = st.selectbox(
             "AI Model Version",
             ["gpt-4o", "gpt-4o-mini"],
@@ -143,8 +145,7 @@ def main():
 
         Important Notes
         - We’re currently only working with the indices — the regulatory measures database will be integrated later. So for now, no questions about specific measures, please.
-        - All this guidance will soon be available directly in the app via a dedicated info window for easy reference.
-
+        - When asking about the most/least restrictive sector, it's in terms of absolute values and not compared to the sample average.
         """)
 
     # Data loading with caching
@@ -181,11 +182,17 @@ def main():
     st.subheader("Analysis Conversation")
     
     # Display chat history
-    for msg in st.session_state.messages:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-            if "plot" in msg and msg["plot"]:
-                st.image(msg["plot"], use_column_width=True)
+    for m in st.session_state.messages:
+        with st.chat_message(m["role"]):
+            if m["role"] == "assistant":
+                if m.get("fig") is not None:
+                    st.pyplot(m["fig"], width = 600)
+                if m.get("message"):
+                    st.markdown(m["message"])
+            else:
+                st.markdown(m.get("text", ""))
+            if m["role"] == "user" and m.get("content"):
+                st.markdown(m["content"])
 
     # Handle user input
     if prompt := st.chat_input("Hello, I'm Astrid, how can I help you?"):
@@ -198,18 +205,35 @@ def main():
         with st.spinner("🔍 Analyzing..."):
             try:
                 response = st.session_state.chatbot.invoke(prompt)
-                st.session_state.response = response
                 with st.chat_message("assistant"):
-                    # Check if the response is a matplotlib figure
-                    if isinstance(response, Figure):
-                        st.pyplot(response)
+                    if isinstance(response, dict):
+                        # If there's a figure, show it
+                        if "fig" in response and response["fig"] is not None:
+                            st.pyplot(response["fig"], width=600)
+                            st.session_state.fig = response["fig"]
+                        
+                        # If there's a message, display it
+                        if "message" in response and response["message"]:
+                            st.markdown(response["message"])
+                            st.session_state.response = response["message"]
+                        
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "message": response.get("message", ""),
+                            "fig": response.get("fig", None)
+                        })
+                    
                     else:
                         st.markdown(response)
-                    # Rating and feedback section
-                    if response:  # Only show if there's a response to rate
-                        st.write("---")  # Visual separator
-                        st.markdown("**Help us improve!** Rate this response:")
-                        
+                        st.session_state.response = response
+                        st.session_state.messages.append({"role": "assistant", "message": response, "fig": None})
+                    
+                # Rating and feedback section
+                if response:  # Only show if there's a response to rate
+                    st.write("---")
+                    st.markdown("**Help us improve!** Rate this response:")
+
+        
                     try:
                         with st.form("feedback_form"):
                             cols = st.columns(8)
@@ -225,13 +249,6 @@ def main():
                                 st.form_submit_button("5 ⭐", on_click=lambda: log_feedback(st.session_state.prompt, model_response=st.session_state.response, score=5))
                     except Exception as e:
                         st.error(f"Failed to log feedback: {str(e)}")
-
-
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": response,
-                    #"plot": plot
-                })
 
             except Exception as e:
                 st.error(f"⚠️ Processing error: {str(e)}")
