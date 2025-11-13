@@ -12,8 +12,8 @@ from datetime import datetime
 import openai
 from streamlit_gsheets import GSheetsConnection
 
-os.environ["SSL_CERT_FILE"] = certifi.where()
-os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
+# os.environ["SSL_CERT_FILE"] = certifi.where()
+# os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
 
 # Configure page settings
 st.set_page_config(
@@ -22,15 +22,15 @@ st.set_page_config(
     layout="wide"
 )
 
-# User inputs for authentication
-authenticator = st.text_input("Enter the authentication password", type="password")
+# # User inputs for authentication
+# authenticator = st.text_input("Enter the authentication password", type="password")
 
-# Set your desired password here
-AUTH_PASSWORD = st.secrets["password"]
+# # Set your desired password here
+# AUTH_PASSWORD = st.secrets["password"]
 
-if authenticator != AUTH_PASSWORD:
-    st.warning("Please enter the correct password to access the app.")
-    st.stop()
+# if authenticator != AUTH_PASSWORD:
+#     st.warning("Please enter the correct password to access the app.")
+#     st.stop()
 
 api_key = st.secrets["openai_api_key"]
 
@@ -75,29 +75,30 @@ def show_data_overview(df):
             })
             st.dataframe(dtype_df, use_container_width=True)
 
-conn = st.connection("gsheets", type=GSheetsConnection)
-existing_data = conn.read(worksheet="Sheet1", usecols=list(range(4)), ttl=5)
+# conn = st.connection("gsheets", type=GSheetsConnection)
+# existing_data = conn.read(worksheet="Sheet1", usecols=list(range(4)), ttl=5)
 
 def log_feedback(query, model_response, score):
-    """Store user feedback in JSONL format with timestamp, query, response, and score."""
-    try:
-        feedback_entry = {
-            "timestamp": datetime.now().isoformat(),
-            "query": query,
-            "response": model_response,
-            "score": score
-        }
+    return
+    # """Store user feedback in JSONL format with timestamp, query, response, and score."""
+    # try:
+    #     feedback_entry = {
+    #         "timestamp": datetime.now().isoformat(),
+    #         "query": query,
+    #         "response": model_response,
+    #         "score": score
+    #     }
         
-        # Append the new feedback entry
-        new_data = pd.DataFrame([feedback_entry])
-        updated_data = pd.concat([existing_data, new_data], ignore_index=True)
+    #     # Append the new feedback entry
+    #     new_data = pd.DataFrame([feedback_entry])
+    #     updated_data = pd.concat([existing_data, new_data], ignore_index=True)
         
-        # Update the worksheet with the combined data
-        conn.update(worksheet="feedback", data=updated_data)
-        st.success("Feedback logged successfully!")
+    #     # Update the worksheet with the combined data
+    #     conn.update(worksheet="feedback", data=updated_data)
+    #     st.success("Feedback logged successfully!")
 
-    except Exception as e:
-        logger.error(f"Failed to log feedback: {str(e)}")
+    # except Exception as e:
+    #     logger.error(f"Failed to log feedback: {str(e)}")
 
 def main():
     initialize_session()
@@ -189,6 +190,9 @@ def main():
                     st.pyplot(m["fig"], width = 600)
                 if m.get("message"):
                     st.markdown(m["message"])
+                if m.get("images") is not None:
+                    for i, img in enumerate(m["images"]):
+                        st.image(img, width=600, caption=f"Figure {i+1}")
             else:
                 st.markdown(m.get("text", ""))
             if m["role"] == "user" and m.get("content"):
@@ -216,11 +220,14 @@ def main():
                         if "message" in response and response["message"]:
                             st.markdown(response["message"])
                             st.session_state.response = response["message"]
-                        
+                        if "images" in response and response["images"]:
+                            for i, img in enumerate(response["images"]):
+                                st.image(img, width=600, caption=f"Figure {i+1}")
                         st.session_state.messages.append({
                             "role": "assistant",
                             "message": response.get("message", ""),
-                            "fig": response.get("fig", None)
+                            "fig": response.get("fig", None),
+                            "images": response.get("images", None)
                         })
                     
                     else:

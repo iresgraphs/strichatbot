@@ -7,15 +7,15 @@ import json
 from openai import OpenAI # Testing the async version is also on the table --> TBD
 from .config import OPENAI_API_KEY
 from .prompt import ANSWER_PROMPT, CLASSIFICATION_PROMPT, DEFINITION_PROMPT, STRUCTURE_PROMPT_1, STRUCTURE_PROMPT_2, CODING_PROMPT
+import traceback
 
 class Agent:
-    def __init__(self, df: pd.DataFrame, model: str = "gpt-4o", max_tokens: int = 2000) -> None:
+    def __init__(self, df: pd.DataFrame, model: str = "gpt-5", max_tokens: int = 2000) -> None:
         """Initialize the agent with the DataFrame and model configuration."""
         self.df = df
         self.model = model
         self.max_tokens = max_tokens
         self.client = OpenAI()
-
 
     def classify_query(self, query: str) -> int:
         """Classify the query to determine the type of response needed."""
@@ -116,27 +116,55 @@ class Agent:
         except AttributeError:
             return msg["content"]  
     
-    def execute_code(self, code: str) -> str:
-        """Execute the generated code and return the result."""
-        # Remove any leading or trailing code block markers
-        if code.strip().startswith("```python") and code.strip().endswith("```"):
-            code = "\n".join(code.strip().splitlines()[1:-1])
+
+    def execute_code(self, code: str) -> dict:
+        """Execute the generated code and return a normalized result dict."""
+        code_stripped = code.strip()
+        if code_stripped.startswith("```python") and code_stripped.endswith("```"):
+            code = "\n".join(code_stripped.splitlines()[1:-1])
+        else:
+            code = code_stripped
+
         try:
-            # Create a local scope for executing the code
-            local_scope = {'df': self.df, 'plt': plt, 'os': os}
-            exec(code, {}, local_scope)
+            # 🔧 Use ONE dict for globals + locals
+            global_scope = {'df': self.df, 'plt': plt, 'os': os}
+            exec(code, global_scope, global_scope)
 
-            # Retrieve the value of a variable named 'result' if it exists
-            result = local_scope.get('result', None)
+            # Retrieve the value of 'result' if it exists
+            result = global_scope.get('result', None)
 
-            # Check if a plot was generated
-            if 'plt' in local_scope and hasattr(local_scope['plt'], 'savefig'):
-                local_scope['plt'].savefig("output_plot.png", dpi=300)
+            fig_path = None
+            if 'plt' in global_scope and hasattr(global_scope['plt'], 'savefig'):
+                fig_path = "output_plot.png"
+                try:
+                    global_scope['plt'].savefig(fig_path, dpi=300)
+                except Exception:
+                    fig_path = None
 
-            if result is not None:
+            if isinstance(result, dict):
+                result.setdefault('data', None)
+                result.setdefault('fig', fig_path)
+                result.setdefault('message', "")
                 return result
+
+            return {
+                "data": result,
+                "fig": fig_path,
+                "message": "" if result is not None else "No result object was produced by the code."
+            }
+
         except Exception as e:
-            return f"An error occurred while executing the code: {str(e)}"
+            print("ERROR while executing generated code:")
+            traceback.print_exc()
+            print("Exception type:", type(e))
+            print("Exception message:", str(e))
+
+            return {
+                "data": None,
+                "fig": None,
+                "message": f"An error occurred while executing the code: {type(e).__name__}: {str(e)}"
+            }
+
         
     def structure_final_answer(self, query:str, response:str) -> str:
         """Model tasked with taking the result of the code and structuring it into a nice answer"""
@@ -176,9 +204,57 @@ class Agent:
             # Generate the response
             code = self.generate_response(processed_query)
             print(f"Generated code: {code}")
+
             # Execute the code if it is a code generation query
             response = self.execute_code(code)
-            
+
+            if q_class == 6:
+                # Extract country and sectors from the processed query
+                response['images'] = []
+                # processed_query is a JSON-like string, so parse it first
+                if isinstance(processed_query, str):
+                    try:
+                        processed_query_dict = json.loads(processed_query)
+                    except Exception as e:
+                        processed_query_dict = {}
+                else:
+                    processed_query_dict = processed_query
+
+                country = processed_query_dict.get('country', None)
+                sectors = processed_query_dict.get('sector', None)
+                response["images"] = []
+                if len(country) > 0:
+                    # If country is a list like ['AUT'], extract the first element
+                    if isinstance(country, list) and len(country) > 0:
+                        country_str = country[0]
+                    else:
+                        country_str = str(country)
+                    print(country_str)
+                    template = 'graphs/country_graphs/fig'
+                    images = [f"{template}1/{country_str}_fig1.jpg",
+                              f"{template}2/{country_str}_fig2.jpg",
+                              f"{template}3/{country_str}_fig3.jpg",
+                              f"{template}4/{country_str}_fig4.png"]
+                    if os.path.exists(f'{template}2b/{country_str}_fig2b.jpg'):
+                        images.insert(2, f"{template}2b/{country_str}_fig2b.jpg")
+                    print(images)
+                    for img in images:
+                        if os.path.exists(img):
+                            response['images'].append(img)
+                elif sectors is not None:
+                    if len(sectors) > 2:
+                        sector_str = sectors[:2].upper() + sectors[2:].lower()
+                    else:
+                        sector_str = sectors.upper()
+                    print(sector_str)
+                    for i in range(1,4):
+                        img_path_png = f"graphs/sector_graphs/fig{i}_sn/g{i}_{sector_str}.png"
+                        # print(img_path_png)
+                        if os.path.exists(img_path_png):
+                            response['images'].append(img_path_png)
+                print(response['images'])
+                
+
             final_answer = self.structure_final_answer(query, response)
             response["message"] = final_answer
             return response

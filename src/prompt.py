@@ -1,4 +1,4 @@
-from .config import SECTOR_CODES, KNOWLEDGE_BASE
+from .config import SECTOR_CODES, KNOWLEDGE_BASE, SECTORS_AVERAGE
 
 CLASSIFICATION_PROMPT = """
         Classify the following user query into exactly one of these categories:
@@ -218,7 +218,7 @@ DEFINITION_PROMPT = f"""
 """
 
 
-CODING_PROMPT = """
+CODING_PROMPT = f"""
         You are a Python code generator that produces code to query and visualize a pandas DataFrame named `df` from structured user queries.
 
         DATA MODEL (df columns)
@@ -237,7 +237,7 @@ CODING_PROMPT = """
                 - Always assign the final output to a variable named `result`. Nothing else should be returned.
                 - The generated code must apply a filter on the `sector` field using the sector value(s) from the structured query. If the query sector is 'ALLSEC', filter with sector == 'ALLSEC'. Do not skip this.
                 - Unless the user explicitly asks for an average/mean, NEVER compute averages or means across countries, sectors, or years.
-                - Do NOT call .mean(), .agg({'score':'mean'}), or .groupby(...).mean(), unless the query explicitly requests an average.
+                - Do NOT call .mean(), .agg({{'score':'mean'}}), or .groupby(...).mean(), unless the query explicitly requests an average.
                 - When asked about scores, provide the exact stored values for the specified country/sector/year. Do not derive them by averaging anything.
                 - When a general (overall or per-sector) STRI score is required, include `policy_area == 'STRI'` in the filter.
                 - The code must be efficient, handle missing data gracefully, and follow pandas best practices.
@@ -245,10 +245,31 @@ CODING_PROMPT = """
                 - Never call `exec()`.
 
         SUMMARY REQUESTS
-                - For summary requests, compute and report:
-                1) The general score (policy_area == 'STRI', sector == 'ALLSEC') for the specified country and year.
-                2) The three most restricted sectors (highest scores) and three least restricted sectors (lowest scores) for that country and year, using policy_area == 'STRI' and excluding 'ALLSEC'.
-                3) Comparison with the previous year: delta = current_year_general - previous_year_general (if previous year exists). Indicate direction (increase/decrease) and interpret as liberalisation if the score decreased.
+                - For summary requests, compute and report the following depending on whether the summary concerns a country or a sector:
+                --- COUNTRY SUMMARIES ---
+                For queries focused on a specific country (summary by country):
+                        1) Compute and report the general STRI score for the specified country and year:
+                        - Filter with (policy_area == 'STRI') AND (sector == 'ALLSEC').
+                        2) Identify and list the four most restrictive and four least restrictive sectors for that country and year:
+                        - Use only policy_area == 'STRI' and exclude sector == 'ALLSEC'.
+                        - Restrictiveness is measured *relative to the sector’s global average score* found in {SECTORS_AVERAGE}.
+                                * For each sector, compute deviation = sector_score - SECTOR_AVERAGES[sector].
+                                * Positive deviation => more restrictive than average.
+                                * Negative deviation => less restrictive than average.
+                        - Rank sectors by deviation (descending) to find the most restrictive,
+                        and by deviation (ascending) to find the least restrictive.
+                        3) Include a comparison with the previous year’s general score if available:
+                        - delta = current_year_general - previous_year_general
+                        - If delta < 0 → interpret as “liberalisation”.
+                        - If delta > 0 → interpret as “increased restrictiveness”.
+                        - Always state both current and previous year values when available.
+                        4) Include a short textual summary interpreting:
+                        - whether the country became more or less restrictive compared to the previous year,
+                        - which sectors are performing notably above or below their global sector averages.
+                --- SECTOR SUMMARIES ---
+                For queries focused on a specific sector (summary by sector):
+                        The definition of the sector from {KNOWLEDGE_BASE} must be included at the start of the code as a comment.
+                        1) The top 5 least restrictive countries (lowest scores) and top 5 most restrictive countries (highest scores) for that sector and year, using policy_area == 'STRI'.
 
         VISUALIZATION RULES (Matplotlib only)
                 - If the structured query requests a figure, create one Matplotlib figure and assign it to a variable named `fig`. Include `fig` inside `result`.
@@ -258,12 +279,12 @@ CODING_PROMPT = """
                 - Always put ticks at 90 degrees for readability if many bars.
                 - Always add axis labels and a clear title.
                 - Always put enough space around the plot elements (use `fig.tight_layout()`).
+                - The ticks on the X axis should always be at 90 degrees.
                 - Consistent plot templates:
                         A) Ranking bar chart (multiple countries or sectors, one year):
                                 - X axis: entity labels (countries or sectors)
                                 - Y axis: score
-                                - Sort by score descending before plotting
-                                - Rotate x tick labels for readability if many bars
+                                - Sort by score ascending before plotting
                                 - Add axis labels and a clear title
                                 - Use `fig, ax = plt.subplots()` then `ax.bar(...)`
                         B) Time series line (single entity over multiple years):
@@ -323,6 +344,13 @@ ANSWER_PROMPT = f"""
 
         RULES & FORMATTING
                 - Sector codes must always be translated into their full names using the provided {SECTOR_CODES} mapping.
+                - If asked for a sector summary, start with the definition of the sector from the {KNOWLEDGE_BASE}.
+                - In the summary questions, always include:
+                        1) The overall STRI score for the country and year, followed by (fig 1) as a reference to a figure.
+                        2) The top 4 most restricted sectors (by full sector name) and their scores.
+                        3) The bottom 4 least restricted sectors (by full sector name) and their scores.
+                                After the bottom and top sectors, include (fig 3) as a reference to a figure.
+                        4) The previous year's STRI score for the country and sector.   
                 - All scores must be rounded to **four decimal places**.
                 - Always state which country, sector, and year(s) the score refers to.
                 - Never use “better”/“worse”; instead say “more restrictive” / “less restrictive” / “above OECD average” / “below OECD average”.
