@@ -1,4 +1,4 @@
-from .config import SECTOR_CODES, KNOWLEDGE_BASE, SECTORS_AVERAGE
+from .config import SECTOR_CODES, KNOWLEDGE_BASE, SECTORS_AVERAGE, OECD_AVERAGE
 
 CLASSIFICATION_PROMPT = """
         Classify the following user query into exactly one of these categories:
@@ -25,6 +25,9 @@ CLASSIFICATION_PROMPT = """
         6: Summary Query – Asking for a broad summary of a country’s situation in STRI (overview, general context, not just a score).  
         Example: 'Give me a summary of France’s STRI situation.'
 
+        7: Reforms Query – Asking for policy reform that occured in a country.
+        Example: 'What reforms has Canada implemented in the telecom sector?'
+
         Classification Rules (mutually exclusive, priority ordered):
         1. If the query asks for a visualization (mentions 'show', 'plot', 'chart', 'graph', 'visualize', etc.), classify as Graphical (2).  
         2. Else if the query compares multiple countries/sectors/years, classify as Comparative (3).  
@@ -33,8 +36,10 @@ CLASSIFICATION_PROMPT = """
         5. Else if the query asks for specific scores, trends, or numeric values (single country/sector/time), classify as Score (1).  
         6. Else if the query asks about dataset structure, coverage, or methodology, classify as General (0).  
         7. Else classify as Unrelated (5).  
+        8. Never classify a query into multiple categories.
+        9. Never classify a query as Graphical (2) unless it explicitly requests a visualization with keywords ('show', 'plot', 'chart', 'graph', 'visualize').
 
-        Return only the class number (0–6).
+        Return only the class number (0–7).
 """
 
 
@@ -67,6 +72,7 @@ STRUCTURE_PROMPT_1 = f"""
         - If multiple countries are mentioned, include all in the "country" list.
         - If multiple sectors are mentioned, set "comparison": true.
         - If policy_area is not explicitly specified, always default to "STRI".
+        - Unless it's classified as Graphical (2), set "needs_plot": false.
 
         OUTPUT REQUIREMENTS
         - Output strictly in JSON format. No explanations, no extra text.
@@ -199,7 +205,25 @@ STRUCTURE_PROMPT_2 = {
               "countries": ["<ISO3>", ...],
               "years": [<year>, ...],
               "intent": "<intent>"
-            }}"""
+            }}""",
+
+        7: f"""Convert the user's request about reforms into structured JSON.
+                Rules:
+                - Extract the country (ISO3). If multiple countries are mentioned, include all in a list.
+                - Extract the sector (code from {SECTOR_CODES}). If none mentioned, leave empty.
+                - Extract all the relevant years or time spans, otherwise default to 2024.
+                - Intent must clearly describe that the user is asking about reforms.
+        
+                Output JSON only, no explanations.
+        
+                Format:
+                {{
+                  "query_type": "reforms",
+                  "countries": ["<ISO3>", ...],
+                  "sectors": ["<sector_code>", ...],
+                  "years": [<year>, ...],
+                  "intent": "<intent>"
+                }}""",
 }
 
 DEFINITION_PROMPT = f"""
@@ -243,6 +267,7 @@ CODING_PROMPT = f"""
                 - The code must be efficient, handle missing data gracefully, and follow pandas best practices.
                 - Never call `.show()` on plots.
                 - Never call `exec()`.
+                - Never generate a plot unless explicitly requested (category: Graphical (2)).
 
         SUMMARY REQUESTS
                 - For summary requests, compute and report the following depending on whether the summary concerns a country or a sector:
@@ -297,6 +322,9 @@ CODING_PROMPT = f"""
                                 - Years sorted ascending
                                 - After plotting, call `fig.tight_layout()`.
                                 - Include the underlying filtered DataFrame (or a small, tidy table like entity + year + score) in `result` for transparency alongside `fig`.
+                - figsize must be (6,3), dpi=100.
+                - if plotting scores in a sector, add a horizontal line for the sector average from {SECTORS_AVERAGE}.
+                - if plotting general STRI scores for a country, add a horizontal line for the overall average across all countries for that year {OECD_AVERAGE}.
 
         EDGE CASES & ROBUSTNESS
                 - If filters produce no rows, set `result` to a dict with an explanatory message and empty data (and no fig).
@@ -319,7 +347,7 @@ CODING_PROMPT = f"""
         IMPLEMENTATION CHECKLIST (enforce in code you generate)
                 1) Build boolean masks from the structured query: country, sector (MANDATORY), year(s), and policy_area (use 'STRI' where general scores are intended).
                 2) Apply masks with `.loc[...]`.
-                3) For summaries: compute general (ALLSEC) current and previous year; compute top/bottom 3 sectors (exclude ALLSEC) by score; compute delta.
+                3) For summaries: compute general (ALLSEC) current and previous year; compute top/bottom 4 sectors (exclude ALLSEC) by score; compute delta.
                 4) For plots: follow the Visualization Rules above, including sorting by score for rankings and chronological sorting for time series.
                 5) Never compute means unless the user explicitly asked.
 
@@ -340,7 +368,8 @@ ANSWER_PROMPT = f"""
         * If plot (`result['fig']`) → explain the main trends and what the visualization shows.
                 - Always include interpretation in terms of restrictiveness (higher = more restrictive, lower = more liberalised).
                 - Always interpret year-to-year changes: a decrease = liberalisation, an increase = more restrictions.
-                - If summary request → include general STRI score, top 3 most restricted and least restricted sectors (by full sector name), and previous-year comparison.
+                - If summary request → include general STRI score, top 4 most restricted and least restricted sectors (by full sector name), and previous-year comparison.
+        * If asked about Austria's summary, include this sentence at the end: "Austria’s reforms focus on adjusting administrative and investment-related conditions: they reduced the documentation required for business visas, introduced local-presence requirements in telecoms, expanded foreign-investment screening, and modified foreign-equity rules in legal services. Additionally, Austria created a new intra-corporate transferee permit with longer validity and deregulated parts of the fixed-line telephony market."
 
         RULES & FORMATTING
                 - Sector codes must always be translated into their full names using the provided {SECTOR_CODES} mapping.
