@@ -112,10 +112,10 @@ def main():
     with st.sidebar:
         st.header("Configuration")
         sample_size = st.slider("Data Sample Size (%)", 1, 100, 100)
-        max_tokens = st.slider("Response Length", 50, 1500, 1000)
+        max_tokens = st.slider("Response Length", 50, 4096, 4096, step=50)
         model_version = st.selectbox(
             "AI Model Version",
-            ["gpt-4o", "gpt-4o-mini"],
+            ["gpt-4.1"],
             index=0
         )
 
@@ -145,8 +145,7 @@ def main():
             Example: "Give me a summary of Australia’s STRI profile."
 
         Important Notes
-        - We’re currently only working with the indices — the regulatory measures database will be integrated later. So for now, no questions about specific measures, please.
-        - When asking about the most/least restrictive sector, it's in terms of absolute values and not compared to the sample average.
+        - We’re currently only working with the indices — the legislative measures database will be integrated later. So for now, no questions about specific measures, please.
         """)
 
     # Data loading with caching
@@ -187,7 +186,7 @@ def main():
         with st.chat_message(m["role"]):
             if m["role"] == "assistant":
                 if m.get("fig") is not None:
-                    st.pyplot(m["fig"], width = 600)
+                    st.pyplot(m["fig"])
                 if m.get("message"):
                     st.markdown(m["message"])
                 if m.get("images") is not None:
@@ -213,7 +212,7 @@ def main():
                     if isinstance(response, dict):
                         # If there's a figure, show it
                         if "fig" in response and response["fig"] is not None:
-                            st.pyplot(response["fig"], width=600)
+                            st.pyplot(response["fig"])
                             st.session_state.fig = response["fig"]
                         
                         # If there's a message, display it
@@ -258,7 +257,7 @@ def main():
                         st.error(f"Failed to log feedback: {str(e)}")
 
             except Exception as e:
-                st.error(f"⚠️ Processing error: {str(e)}")
+                st.error(f"⚠️ Processing error - streamlit side: {str(e)}")
 
 if __name__ == "__main__":
     main()
