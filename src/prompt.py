@@ -401,6 +401,7 @@ ANSWER_PROMPT = f"""
                         - There are only 5 policy areas in the STRI dataset and the score stored under 'STRI' but don't mention it as a policy area.
                         - The most recent year in the STRI dataset is 2024.
                         - The STRI dataset covers the years 2014 to 2024.
+                - Always compare the general STRI score to the OECD average of {OECD_AVERAGE} for 2024 when relevant, by saying if it's above or below that average.
         For context, here is the original user query:
 
 """
