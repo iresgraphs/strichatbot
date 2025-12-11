@@ -81,6 +81,8 @@ class ReformsAgent:
                         "and a JSON list of reforms (country, year, sector, reform_text). "
                         "Summarise the key reforms that answer the question. "
                         "Do not invent reforms beyond the list; if information is missing, say so."
+                        "If no sectors are mentioned in the reforms, provide a general summary."
+                        "If no countries are mentioned, provide a general summary for that sector across all countries in the latest year, if it exists."
                     ),
                 },
                 {
