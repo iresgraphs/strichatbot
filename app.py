@@ -13,8 +13,8 @@ from datetime import datetime
 import openai
 from streamlit_gsheets import GSheetsConnection
 
-# os.environ["SSL_CERT_FILE"] = certifi.where()
-# os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
+os.environ["SSL_CERT_FILE"] = certifi.where()
+os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
 
 # Configure page settings
 st.set_page_config(
@@ -23,15 +23,15 @@ st.set_page_config(
     layout="wide"
 )
 
-# # User inputs for authentication
-# authenticator = st.text_input("Enter the authentication password", type="password")
+# User inputs for authentication
+authenticator = st.text_input("Enter the authentication password", type="password")
 
-# # Set your desired password here
-# AUTH_PASSWORD = st.secrets["password"]
+# Set your desired password here
+AUTH_PASSWORD = st.secrets["password"]
 
-# if authenticator != AUTH_PASSWORD:
-#     st.warning("Please enter the correct password to access the app.")
-#     st.stop()
+if authenticator != AUTH_PASSWORD:
+    st.warning("Please enter the correct password to access the app.")
+    st.stop()
 
 api_key = st.secrets["openai_api_key"]
 
@@ -57,49 +57,49 @@ def initialize_session():
 
 def show_data_overview(df):
     """Display comprehensive data overview"""
-    with st.expander("📊 Dataset Overview"):
-        tab1, tab2, tab3 = st.tabs(["Preview", "Statistics", "Data Types"])
-        
-        with tab1:
-            st.dataframe(df, use_container_width=True)
-        
-        with tab2:
-            st.write("Summary Statistics")
-            st.dataframe(df.describe(include='all'), use_container_width=True)
-        
-        with tab3:
-            st.write("Data Types and Missing Values")
-            dtype_df = pd.DataFrame({
-                'Column': df.columns,
-                'Type': df.dtypes,
-                'Missing Values': df.isna().sum()
-            })
-            st.dataframe(dtype_df, use_container_width=True)
+    #with st.expander("📊 Dataset Overview"):
+    tab1, tab2, tab3 = st.tabs(["Preview", "Statistics", "Data Types"])
+    
+    with tab1:
+        st.dataframe(df, use_container_width=True)
+    
+    with tab2:
+        st.write("Summary Statistics")
+        st.dataframe(df.describe(include='all'), use_container_width=True)
+    
+    with tab3:
+        st.write("Data Types and Missing Values")
+        dtype_df = pd.DataFrame({
+            'Column': df.columns,
+            'Type': df.dtypes,
+            'Missing Values': df.isna().sum()
+        })
+        st.dataframe(dtype_df, use_container_width=True)
 
-# conn = st.connection("gsheets", type=GSheetsConnection)
-# existing_data = conn.read(worksheet="Sheet1", usecols=list(range(4)), ttl=5)
+conn = st.connection("gsheets", type=GSheetsConnection)
+existing_data = conn.read(worksheet="Sheet1", usecols=list(range(4)), ttl=5)
 
 def log_feedback(query, model_response, score):
-    return
-    # """Store user feedback in JSONL format with timestamp, query, response, and score."""
-    # try:
-    #     feedback_entry = {
-    #         "timestamp": datetime.now().isoformat(),
-    #         "query": query,
-    #         "response": model_response,
-    #         "score": score
-    #     }
+    # return
+    """Store user feedback in JSONL format with timestamp, query, response, and score."""
+    try:
+        feedback_entry = {
+            "timestamp": datetime.now().isoformat(),
+            "query": query,
+            "response": model_response,
+            "score": score
+        }
         
-    #     # Append the new feedback entry
-    #     new_data = pd.DataFrame([feedback_entry])
-    #     updated_data = pd.concat([existing_data, new_data], ignore_index=True)
+        # Append the new feedback entry
+        new_data = pd.DataFrame([feedback_entry])
+        updated_data = pd.concat([existing_data, new_data], ignore_index=True)
         
-    #     # Update the worksheet with the combined data
-    #     conn.update(worksheet="feedback", data=updated_data)
-    #     st.success("Feedback logged successfully!")
+        # Update the worksheet with the combined data
+        conn.update(worksheet="feedback", data=updated_data)
+        st.success("Feedback logged successfully!")
 
-    # except Exception as e:
-    #     logger.error(f"Failed to log feedback: {str(e)}")
+    except Exception as e:
+        logger.error(f"Failed to log feedback: {str(e)}")
 
 def main():
     initialize_session()
@@ -181,7 +181,7 @@ def main():
             show_data_overview(df_quant)
 
         with st.expander("📘 Reforms qualitative dataset"):
-            st.dataframe(df_reforms)
+            show_data_overview(df_reforms)
 
 
     # Initialize chatbot once
