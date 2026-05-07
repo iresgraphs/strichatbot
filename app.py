@@ -119,6 +119,15 @@ def main():
             ["gpt-4.1"],
             index=0
         )
+        st.markdown(
+            """
+            ASTRID is the STRI team’s purpose-built conversational assistant designed to help you explore, query, and understand the Services Trade Restrictiveness Index with ease.
+            ASTRID gives you faster, more intuitive access to policy‑related information, no data‑analysis skills required. 
+            Ask questions in natural language, compare countries or sectors, clarify definitions, or dig deeper into regulatory measures.
+            While ASTRID streamlines navigation of the STRI ecosystem, it remains an internal support tool and does not replace expert judgment or create or modify datasets. 
+            Instead, think of it as your reliable companion to interpret STRI data quickly, accurately, and confidently.
+            """
+        )
 
     with st.expander("ℹ️ About This App", expanded=True):
         st.markdown("""
