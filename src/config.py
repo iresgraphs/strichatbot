@@ -2,6 +2,7 @@ import streamlit as st
 DATA_PATH = "V:\\STRI\\NOBACKUP\\stri_calculation_data\\stri_regdb_2024.dta"
 DIGITAL_STRI_PATH = "V:\\STRI\\NOBACKUP\\stri_calculation_data\\dstri_regdb_2024.dta"
 NEW_DATA_PATH = "C:\\Users\\JOKSIMOVIC_J\\OneDrive - OECD\\Documents\\Projects\\stri-chatbot\\stri_oecdstat_2014_2025.xlsx"
+QUAL_DATA_PATH = "C:\\Users\\JOKSIMOVIC_J\\OneDrive - OECD\\Documents\\Projects\\stri-chatbot\\regulatory_db.csv"
 REFORMS_DATA_PATH = "C:\\Users\\JOKSIMOVIC_J\\OneDrive - OECD\\Documents\\Projects\\stri-chatbot\\reforms.csv"
 OPENAI_API_KEY = st.secrets["openai_api_key"]
 FEEDBACK_FILE = "./feedback.jsonl"
