@@ -10,7 +10,7 @@ from .prompt import ANSWER_PROMPT, CLASSIFICATION_PROMPT, DEFINITION_PROMPT, STR
 import traceback
 
 class Agent:
-    def __init__(self, df: pd.DataFrame, model: str = "gpt-4.1", max_tokens: int = 4096) -> None:
+    def __init__(self, df: pd.DataFrame, model: str = "gpt-4.1-mini", max_tokens: int = 4096) -> None:
         """Initialize the agent with the DataFrame and model configuration."""
         self.df = df
         self.model = model
