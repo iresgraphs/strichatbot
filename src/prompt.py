@@ -27,48 +27,56 @@ GUARDRAIL_PROMPT = """
                 Output "0" if any violation is present or if uncertain.
 """
 
+# Replace the existing CLASSIFICATION_PROMPT in prompt.py with this version.
+# Only change vs before: a new class 8 (Changes Query) and the rules/range to match.
+
 CLASSIFICATION_PROMPT = """
         Classify the following user query into exactly one of these categories:
 
-        0: General Query – About the dataset itself (coverage, structure, methodology, available countries/sectors/years).  
+        0: General Query – About the dataset itself (coverage, structure, methodology, available countries/sectors/years).
         Example: 'What does the dataset cover?'
 
-        1: Score Query – Asking for STRI or related scores for a single country, sector, or time period.  
-        Includes: values, aggregations, listings, trends over time, or math on scores.  
-        Example: 'What is the STRI score for Japan in 2023 in legal services?'  
+        1: Score Query – Asking for STRI or related scores for a single country, sector, or time period.
+        Includes: values, aggregations, listings, trends over time, or math on scores.
+        Example: 'What is the STRI score for Japan in 2023 in legal services?'
 
-        2: Graphical Query – Asking explicitly for a visualization (chart, plot, graph, trendline, etc.) of STRI data.  
-        Example: 'Can you show a trend line for France's STRI in telecom?'  
+        2: Graphical Query – Asking explicitly for a visualization (chart, plot, graph, trendline, etc.) of STRI data.
+        Example: 'Can you show a trend line for France's STRI in telecom?'
 
-        3: Comparative Query – Comparing two or more countries, sectors, or time periods.  
-        Example: 'How does Germany compare to Italy in financial services in 2022?'  
+        3: Comparative Query – Comparing two or more countries, sectors, or time periods.
+        Example: 'How does Germany compare to Italy in financial services in 2022?'
 
-        4: Definition Query – Asking for definitions or explanations of terms, indicators, or methodology.  
-        Example: 'What is STRI?' or 'How is the restrictiveness score calculated?' or 'What is your purpose ASTRID' 
+        4: Definition Query – Asking for definitions or explanations of terms, indicators, or methodology.
+        Example: 'What is STRI?' or 'How is the restrictiveness score calculated?' or 'What is your purpose ASTRID'
 
-        5: Unrelated Query – Unrelated to STRI dataset.  
-        Example: 'What is the weather today?' or 'Tell me a joke.'  
+        5: Unrelated Query – Unrelated to STRI dataset.
+        Example: 'What is the weather today?' or 'Tell me a joke.'
 
-        6: Summary Query – Asking for a broad summary of a country’s situation in STRI (overview, general context, not just a score).  
-        Example: 'Give me a summary of France’s STRI situation.'
+        6: Summary Query – Asking for a broad summary of a country's situation in STRI (overview, general context, not just a score).
+        Example: 'Give me a summary of France's STRI situation.'
 
-        7: Reforms Query – Asking for policy reform that occured in a country.
+        7: Reforms Query – Asking about specific policy reforms a country implemented in a sector (a narrative of the measures/legislation).
         Example: 'What reforms has Canada implemented in the telecom sector?'
 
+        8: Changes Query – Asking for a list/overview of the most RECENT STRI score changes (which measures, sectors, or countries changed between the latest two years). May concern one country, a group of countries, or all countries.
+        Example: 'What changed recently in Austria?' or 'List the latest STRI changes across all countries' or 'Any recent score changes in Japan's telecom?'
+
         Classification Rules (mutually exclusive, priority ordered):
-        1. If the query asks for a visualization (mentions 'show', 'plot', 'chart', 'graph', 'visualize', etc.), classify as Graphical (2).  
-        2. Else if the query compares multiple countries/sectors/years, classify as Comparative (3).  
-        3. Else if the query asks for a definition or explanation, classify as Definition (4).  
-        4. Else if the query asks for a summary/overview (not just scores), classify as Summary (6).  
-        5. Else if the query asks for specific scores, trends, or numeric values (single country/sector/time), classify as Score (1).  
-        6. Else if the query asks about dataset structure, coverage, or methodology, classify as General (0).  
-        7. Else classify as Unrelated (5).  
-        8. Never classify a query into multiple categories.
-        9. Never classify a query as Graphical (2) unless it explicitly requests a visualization with keywords ('show', 'plot', 'chart', 'graph', 'visualize').
+        1. If the query asks for a visualization (mentions 'show', 'plot', 'chart', 'graph', 'visualize', etc.), classify as Graphical (2).
+        2. Else if the query asks for a list/overview of recent or latest CHANGES or updates to STRI scores ('what changed', 'latest changes', 'recent updates', 'what moved'), for one, several, or all countries, classify as Changes (8).
+        3. Else if the query asks about specific policy REFORMS a country implemented, classify as Reforms (7).
+        4. Else if the query compares multiple countries/sectors/years, classify as Comparative (3).
+        5. Else if the query asks for a definition or explanation, classify as Definition (4).
+        6. Else if the query asks for a summary/overview (not just scores), classify as Summary (6).
+        7. Else if the query asks for specific scores, trends, or numeric values (single country/sector/time), classify as Score (1).
+        8. Else if the query asks about dataset structure, coverage, or methodology, classify as General (0).
+        9. Else classify as Unrelated (5).
+        10. Never classify a query into multiple categories.
+        11. Never classify a query as Graphical (2) unless it explicitly requests a visualization with keywords ('show', 'plot', 'chart', 'graph', 'visualize').
+        12. Reforms (7) is a narrative of policy measures a country took; Changes (8) is a listing of recent score movements and may span many/all countries.
 
-        Return only the class number (0–7).
+        Return only the class number (0-8).
 """
-
 
 STRUCTURE_PROMPT_1 = f"""
         You are a structured query formatter. Your task is to transform the user’s natural language query into a JSON object that will be passed to a code generator.  
@@ -248,6 +256,26 @@ STRUCTURE_PROMPT_2 = {
                   "query_type": "reforms",
                   "countries": ["<ISO3>", ...],
                   "sectors": ["<sector_code>", ...],
+                  "years": [<year>, ...],
+                  "intent": "<intent>"
+                }}""",
+
+        8: f"""Convert the user's request about recent changes into structured JSON.
+                Rules:
+                - Extract the country (ISO3). If multiple countries are mentioned, include all in a list.
+                - Extract the sector (code from {SECTOR_CODES}). If none mentioned, leave empty.
+                - Extract all the relevant years or time spans, otherwise default to the latest two years (2024-2025).
+                - Extract the policy area if explicitly mentioned, else leave empty.
+                - Extract the measure, if explicitly mentioned, else leave empty.
+                - Intent must clearly describe that the user is asking about recent changes.
+                Output JSON only, no explanations.
+                Format:
+                {{
+                  "query_type": "changes",
+                  "countries": ["<ISO3>", ...],
+                  "sectors": ["<sector_code>", ...],
+                  "policy_areas": ["<policy_area1>", ...],
+                  "measures": ["<measure1>", ...],
                   "years": [<year>, ...],
                   "intent": "<intent>"
                 }}""",
