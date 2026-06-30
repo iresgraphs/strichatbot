@@ -241,13 +241,13 @@ class Agent:
                     print("country_str:", country_str)
                     template = "graphs/country_graphs/fig"
                     images = [
-                        f"{template}1/{country_str}_fig1.jpg",
-                        f"{template}2/{country_str}_fig2.jpg",
-                        f"{template}3/{country_str}_fig3.jpg",
-                        f"{template}4/{country_str}_fig4.png",
+                        f"{template}1/figure1_{country_str.lower()}.png",
+                        f"{template}2/figure2_{country_str.lower()}.png",
+                        f"{template}3/figure3_{country_str.lower()}.png",
+                        f"{template}4/figure4_{country_str.lower()}.png",
                     ]
                     # Optional extra fig2b
-                    extra_path = f"{template}2b/{country_str}_fig2b.jpg"
+                    extra_path = f"{template}2b/figure2_intraeea_{country_str.lower()}.png"
                     if os.path.exists(extra_path):
                         images.insert(2, extra_path)
 
