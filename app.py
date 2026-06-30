@@ -53,6 +53,14 @@ os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
 
 st.set_page_config(page_title="ASTRID · STRI Analytics", page_icon="🛰️", layout="wide")
 
+# User inputs for authentication 
+authenticator = st.text_input("Enter the authentication password", type="password") 
+# Set your desired password here 
+AUTH_PASSWORD = st.secrets["password"] 
+if authenticator != AUTH_PASSWORD: 
+    st.warning("Please enter the correct password to access the app.") 
+    st.stop()
+
 # OECD-inspired palette: deep teal -> cyan -> light green
 TEAL = "#0896B8"
 CYAN = "#0AB8DF"
