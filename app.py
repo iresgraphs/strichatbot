@@ -40,7 +40,7 @@ except Exception:  # noqa
 try:
     from src.config import HOWTO_VIDEO_PATH
 except Exception:  # noqa
-    HOWTO_VIDEO_PATH = "./astrid.mp4"
+    HOWTO_VIDEO_PATH = "astrid.mp4"
 
 # ---------------------------------------------------------------------------
 # Setup
@@ -58,7 +58,7 @@ TEAL = "#0896B8"
 CYAN = "#0AB8DF"
 GREEN = "#5BC5A7"
 INK = "#143642"
-QUAL_MODEL = "gpt-4.1"
+QUAL_MODEL = "gpt-4.1-mini"
 
 api_key = st.secrets["openai_api_key"]
 # Make the bare OpenAI() clients used inside the agents pick up the key.
@@ -76,6 +76,7 @@ DESC_BY_UPPER = {k.upper(): v for k, v in SECTOR_DESCRIPTIONS.items()}
 def inject_css():
     st.markdown(
         """
+        <!-- Made with ♥ by Jasmin -->
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
 
@@ -418,10 +419,10 @@ def render_overview(df_quant, df_reforms, qual_agent=None):
         # --- Interactive chart + qualitative recent-changes pane ---
         left, right = st.columns([1.7, 1], gap="large")
         with left:
-            st.markdown('<div class="sec-label">Where every economy sits · hover for detail</div>', unsafe_allow_html=True)
+            st.markdown('<div class="sec-label">Average STRI score per country · hover for detail</div>', unsafe_allow_html=True)
             st.altair_chart(country_spectrum_altair(ov["ranking"]), use_container_width=True)
         with right:
-            st.markdown('<div class="sec-label">Recent regulatory changes by country</div>', unsafe_allow_html=True)
+            st.markdown('<div class="sec-label">Most impactful policy changes by country</div>', unsafe_allow_html=True)
             render_recent_changes(df_reforms, qual_agent)
 
         # --- Definitions + Movers ---
@@ -430,7 +431,7 @@ def render_overview(df_quant, df_reforms, qual_agent=None):
             st.markdown('<div class="sec-label">Definitions</div>', unsafe_allow_html=True)
             render_definitions()
         with d2:
-            st.markdown('<div class="sec-label">Movers — who changed most</div>', unsafe_allow_html=True)
+            st.markdown('<div class="sec-label">Who changed the most</div>', unsafe_allow_html=True)
             render_movers(df_quant)
 
         st.markdown('<div class="sec-label">Regional averages</div>', unsafe_allow_html=True)
@@ -710,12 +711,18 @@ def main():
         st.markdown("## ⚙️ Configuration")
         sample_size = st.slider("Data sample size (%)", 1, 100, 100)
         max_tokens = st.slider("Response length", 50, 4096, 4096, step=50)
-        model_version = st.selectbox("AI model", ["gpt-4.1"], index=0)
+        model_version = st.selectbox("AI model", ["gpt-4.1-mini"], index=0)
         st.markdown("---")
         st.markdown(
             "**ASTRID** is the STRI team's internal assistant for exploring the Services "
             "Trade Restrictiveness Index in natural language. It interprets data, it does "
             "not create or modify datasets, and it complements expert judgement."
+        )
+        st.markdown(
+            '<div style="margin-top:34px;text-align:center;font-size:.6rem;'
+            'letter-spacing:.06em;color:#9fb3b8;opacity:.45;user-select:none;">'
+            'made with &#9825; by Jasmin</div>',
+            unsafe_allow_html=True,
         )
 
     try:
