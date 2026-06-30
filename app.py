@@ -35,6 +35,13 @@ try:
 except Exception:  # noqa
     QUAL_DATA_PATH = None
 
+# Path to the short screen-recording shown (on click) in the Ask ASTRID tab.
+# Set HOWTO_VIDEO_PATH in config.py to override; otherwise this local default is used.
+try:
+    from src.config import HOWTO_VIDEO_PATH
+except Exception:  # noqa
+    HOWTO_VIDEO_PATH = "./astrid.mp4"
+
 # ---------------------------------------------------------------------------
 # Setup
 # ---------------------------------------------------------------------------
@@ -599,6 +606,28 @@ def set_input(text):
 
 def render_chat(chatbot, client, model):
     st.markdown("### 💬 Ask ASTRID")
+
+    st.markdown(
+        '<div class="card">'
+        '<p style="margin:0;line-height:1.55;">'
+        '<b>ASTRID</b> is the STRI team\'s conversational analyst. Ask in plain language for '
+        'exact STRI scores, on-demand charts, country and sector comparisons, full country '
+        'summaries, methodology definitions, recorded reforms, and the latest year-on-year '
+        'changes. ASTRID returns the <b>recorded figures</b> (never averages unless you ask for '
+        'them) and adds the underlying regulatory measures as context.'
+        '</p></div>',
+        unsafe_allow_html=True,
+    )
+
+    with st.expander("▶️  Watch: how to use ASTRID"):
+        if HOWTO_VIDEO_PATH and os.path.exists(HOWTO_VIDEO_PATH):
+            st.video(HOWTO_VIDEO_PATH)
+        else:
+            st.caption(
+                f"No demo video found at “{HOWTO_VIDEO_PATH}”. Drop your .mp4 there "
+                "(or set HOWTO_VIDEO_PATH in config.py) to show it here."
+            )
+
     st.caption("ASTRID remembers the conversation — try a follow-up like “same question but for Finland”.")
 
     cols = st.columns([1, 6])
@@ -622,19 +651,19 @@ def render_chat(chatbot, client, model):
                 for i, img in enumerate(m.get("images") or []):
                     st.image(img, width=560, caption=f"Figure {i+1}")
 
+    # Question suggestions: only before the conversation has started.
     if not st.session_state.messages:
         st.markdown(
             '<div class="card"><h4>👋 Start the conversation</h4>'
             '<p>Pick an example below to fill the box, edit it if you like, then press <b>Send</b>.</p></div>',
             unsafe_allow_html=True,
         )
-
-    for label, items in EXAMPLES.items():
-        st.markdown(f'<div class="sec-label">{label}</div>', unsafe_allow_html=True)
-        ecols = st.columns(len(items))
-        for col, ex in zip(ecols, items):
-            with col:
-                st.button(ex, key=f"ex_{ex}", on_click=set_input, args=(ex,), use_container_width=True)
+        for label, items in EXAMPLES.items():
+            st.markdown(f'<div class="sec-label">{label}</div>', unsafe_allow_html=True)
+            ecols = st.columns(len(items))
+            for col, ex in zip(ecols, items):
+                with col:
+                    st.button(ex, key=f"ex_{ex}", on_click=set_input, args=(ex,), use_container_width=True)
 
     st.text_area("Your question", key="chat_box", height=90,
                  placeholder="e.g. Give me a summary of France's STRI situation")
