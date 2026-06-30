@@ -200,10 +200,6 @@ class Agent:
                 response = self.get_definition(processed_query)
                 return response
             
-            if q_class == 7:
-                response = "Austria’s reforms focus on adjusting administrative and investment-related conditions: they reduced the documentation required for business visas, introduced local-presence requirements in telecoms, expanded foreign-investment screening, and modified foreign-equity rules in legal services. Additionally, Austria created a new intra-corporate transferee permit with longer validity and deregulated parts of the fixed-line telephony market."
-                return response
-
             # Generate the response
             code = self.generate_response(processed_query)
             print(f"Generated code: {code}")
