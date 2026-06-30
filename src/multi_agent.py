@@ -12,7 +12,7 @@ _QUALITATIVE_CLASSES = {1, 2, 3, 6, 7}
 
 
 class MultiDBAgent:
-    def __init__(self, df_quant, df_reforms, df_qual=None, model: str = "gpt-4.1",
+    def __init__(self, df_quant, df_reforms, df_qual=None, model: str = "gpt-4.1-mini",
                  max_tokens: int = 4096, qual_columns=None, qual_policy_area_map=None):
         self.client = OpenAI()
         self.model = model
