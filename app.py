@@ -163,10 +163,12 @@ def load_qualitative(path):
     raise ValueError(f"Unsupported qualitative DB format: {ext}")
 
 
-@st.cache_resource(show_spinner="Loading qualitative measures DB…")
-def get_qual_agent(path, model):
-    df_qual = load_qualitative(path)
-    return QualitativeAgent(df_qual, model=model)
+@st.cache_data(show_spinner="Loading qualitative measures DB…")
+def cached_load_qual(path):
+    """Load the full wide-format measures DB for the chat agent (no sampling)."""
+    if not path:
+        return None
+    return load_qualitative(path)
 
 
 @st.cache_data(show_spinner=False)
@@ -366,7 +368,7 @@ CAPABILITIES = [
 ]
 
 
-def render_overview(df_quant, df_reforms):
+def render_overview(df_quant, df_reforms, qual_agent=None):
     st.markdown(
         """
         <div class="hero">
@@ -413,7 +415,7 @@ def render_overview(df_quant, df_reforms):
             st.altair_chart(country_spectrum_altair(ov["ranking"]), use_container_width=True)
         with right:
             st.markdown('<div class="sec-label">Recent regulatory changes by country</div>', unsafe_allow_html=True)
-            render_recent_changes(df_reforms)
+            render_recent_changes(df_reforms, qual_agent)
 
         # --- Definitions + Movers ---
         d1, d2 = st.columns(2, gap="large")
@@ -444,15 +446,9 @@ def render_overview(df_quant, df_reforms):
         st.dataframe(df_quant, use_container_width=True, height=320)
 
 
-def render_recent_changes(df_reforms):
-    """Primary source: qualitative measures DB. Falls back to reforms.csv if unconfigured."""
-    agent = None
-    if QUAL_DATA_PATH:
-        try:
-            agent = get_qual_agent(QUAL_DATA_PATH, QUAL_MODEL)
-        except Exception as e:  # noqa
-            logger.warning("Qualitative DB unavailable (%s); falling back to reforms.csv", e)
-
+def render_recent_changes(df_reforms, agent=None):
+    """Primary source: the shared qualitative measures agent (same instance the chat
+    uses). Falls back to reforms.csv if the qualitative DB isn't loaded."""
     if agent is None:
         st.caption("Qualitative measures DB not configured — showing narrative reforms instead. "
                    "Add QUAL_DATA_PATH to config.py to surface measure-level changes.")
@@ -699,16 +695,29 @@ def main():
         st.error(f"🚨 Data loading failed: {e}")
         st.stop()
 
+    # Load the qualitative measures DB for the chat agent (full, unsampled).
+    # Without this the chat's MultiDBAgent gets qual_agent=None and never adds
+    # regulatory context (and class-8 "latest changes" reports the DB as not loaded).
+    df_qual = None
+    if QUAL_DATA_PATH:
+        try:
+            df_qual = cached_load_qual(QUAL_DATA_PATH)
+        except Exception as e:  # noqa
+            logger.warning("Qualitative DB load failed (%s); chat will run without it.", e)
+            df_qual = None
+    else:
+        logger.warning("QUAL_DATA_PATH not set — chat will run without qualitative context.")
+
     if "oa_client" not in st.session_state:
         st.session_state.oa_client = OpenAI(api_key=api_key)
     client = st.session_state.oa_client
 
-    sig = (model_version, max_tokens, sample_size)
+    sig = (model_version, max_tokens, sample_size, QUAL_DATA_PATH, df_qual is not None)
     if st.session_state.get("chatbot_sig") != sig:
         with st.spinner("🧠 Initialising ASTRID…"):
             try:
                 st.session_state.chatbot = MultiDBAgent(
-                    df_quant=df_quant, df_reforms=df_reforms,
+                    df_quant=df_quant, df_reforms=df_reforms, df_qual=df_qual,
                     model=model_version, max_tokens=max_tokens,
                 )
                 st.session_state.chatbot_sig = sig
@@ -716,10 +725,13 @@ def main():
                 st.error(f"🤖 Chatbot initialisation failed: {e}")
                 st.stop()
     chatbot = st.session_state.chatbot
+    # Single shared qualitative agent: the one MultiDBAgent built from df_qual.
+    # The Overview pane reuses it instead of loading the DB a second time.
+    qual_agent = getattr(chatbot, "qual_agent", None)
 
     tab_overview, tab_chat = st.tabs(["🌍  Overview", "💬  Ask ASTRID"])
     with tab_overview:
-        render_overview(df_quant, df_reforms)
+        render_overview(df_quant, df_reforms, qual_agent)
     with tab_chat:
         render_chat(chatbot, client, model_version)
 
